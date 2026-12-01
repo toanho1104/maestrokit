@@ -1,0 +1,24 @@
+FAIL src/sum.test.js
+  ● sum › adds 1 + 2
+
+    expect(received).toBe(expected) // Object.is equality
+
+FAIL src/other.test.js
+  ● other › works
+
+    Error: boom
+
+Summary of all failing tests
+FAIL src/sum.test.js
+  ● sum › adds 1 + 2
+
+    expect(received).toBe(expected) // Object.is equality
+
+FAIL src/other.test.js
+  ● other › works
+
+    Error: boom
+
+
+Test Suites: 2 failed, 2 total
+Tests:       2 failed, 2 total

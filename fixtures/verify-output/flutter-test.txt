@@ -1,0 +1,40 @@
+00:00 +0: loading <CWD>/test/widget_test.dart
+00:01 +0: <CWD>/test/widget_test.dart: Counter increments smoke test
+══╡ EXCEPTION CAUGHT BY FLUTTER TEST FRAMEWORK ╞════════════════════════════════════════════════════
+The following TestFailure was thrown running a test:
+Expected: exactly one matching candidate
+  Actual: _TextWidgetFinder:<Found 0 widgets with text "1": []>
+   Which: means none were found but one was expected
+
+When the exception was thrown, this was the stack:
+#4      main.<anonymous closure> (file://<CWD>/test/widget_test.dart:28:5)
+<asynchronous suspension>
+#5      testWidgets.<anonymous closure>.<anonymous closure> (package:flutter_test/src/widget_tester.dart:189:15)
+<asynchronous suspension>
+
+This was caught by the test expectation on the following line:
+  file://<CWD>/test/widget_test.dart line 28
+The test description was:
+  Counter increments smoke test
+════════════════════════════════════════════════════════════════════════════════════════════════════
+00:01 +0 -1: <CWD>/test/widget_test.dart: Counter increments smoke test [E]
+  Test failed. See exception logs above.
+  The test description was: Counter increments smoke test
+
+00:02 +0 -1: test/models/cart_test.dart: Cart totals sums item prices
+00:02 +0 -2: test/models/cart_test.dart: Cart totals sums item prices [E]
+  Expected: <30>
+    Actual: <20>
+
+  package:matcher                    expect
+  test/models/cart_test.dart 14:7    main.<fn>.<fn>
+
+00:02 +1 -2: test/models/cart_test.dart: Cart totals is empty at start
+00:03 +1 -2: loading test/broken_test.dart
+00:03 +1 -3: loading test/broken_test.dart [E]
+  Failed to load "test/broken_test.dart":
+  Compilation failed for testPath=test/broken_test.dart: test/broken_test.dart:5:3: Error: Expected ';' after this.
+    expect(1, 1)
+    ^^^^^^
+00:03 +1 ~1 -3: test/models/cart_test.dart: Cart totals discount (skipped)
+00:04 +1 ~1 -3: Some tests failed.

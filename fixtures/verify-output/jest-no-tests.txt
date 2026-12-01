@@ -1,0 +1,12 @@
+
+> verify-fixture@1.0.0 test
+> jest --ci
+
+No tests found, exiting with code 1
+Run with `--passWithNoTests` to exit with code 0
+In /home/dev/app
+  12 files checked.
+  testMatch: **/__tests__/**/*.[jt]s?(x), **/?(*.)+(spec|test).[tj]s?(x) - 0 matches
+  testPathIgnorePatterns: /node_modules/ - 12 matches
+  testRegex:  - 0 matches
+Pattern:  - 0 matches

@@ -1,0 +1,154 @@
+import { readdir, readFile } from 'node:fs/promises';
+import { parse } from 'yaml';
+import path from 'node:path';
+import { REPO_ROOT, toPosix } from './temp.js';
+
+/**
+ * Independent view of the product content in this repo, read straight from disk
+ * (not through src/core/catalog) so tests do not check the code with itself.
+ */
+export interface SourceSkill {
+  readonly name: string;
+  readonly kind: string;
+  readonly version: string | undefined;
+  /** repo-relative POSIX dir */
+  readonly dir: string;
+  /** dir-relative POSIX files, sorted */
+  readonly files: readonly string[];
+  readonly frontmatter: string;
+}
+
+export function frontmatterOf(text: string): string | null {
+  const m = /^---\r?\n([\s\S]*?)\r?\n---(?:\r?\n|$)/.exec(text);
+  return m ? (m[1] ?? '') : null;
+}
+
+function field(frontmatter: string, key: string): string | undefined {
+  const m = new RegExp(`^${key}:[ \\t]*(.*?)[ \\t]*(?:#.*)?$`, 'm').exec(frontmatter);
+  const raw = m?.[1];
+  if (raw === undefined || raw === '') return undefined;
+  return raw.replace(/^["']|["']$/g, '');
+}
+
+async function filesUnder(absDir: string): Promise<string[]> {
+  const entries = await readdir(absDir, { recursive: true, withFileTypes: true });
+  return entries
+    .filter((e) => e.isFile())
+    .map((e) => toPosix(path.relative(absDir, path.join(e.parentPath, e.name))))
+    .sort();
+}
+
+async function skillMdFiles(): Promise<string[]> {
+  const found: string[] = [];
+  for (const top of ['agents', 'shared', 'tech']) {
+    const entries = await readdir(path.join(REPO_ROOT, top), { recursive: true, withFileTypes: true });
+    for (const e of entries) {
+      if (e.isFile() && e.name === 'SKILL.md') found.push(toPosix(path.relative(REPO_ROOT, path.join(e.parentPath, e.name))));
+    }
+  }
+  return found.sort();
+}
+
+let cache: Promise<SourceSkill[]> | undefined;
+
+export function sourceSkills(): Promise<SourceSkill[]> {
+  return (cache ??= (async () => {
+    const skills: SourceSkill[] = [];
+    for (const rel of await skillMdFiles()) {
+      const text = await readFile(path.join(REPO_ROOT, rel), 'utf8');
+      const fm = frontmatterOf(text) ?? '';
+      const dir = path.posix.dirname(rel);
+      skills.push({
+        name: field(fm, 'name') ?? '',
+        kind: field(fm, 'kind') ?? '',
+        version: field(fm, 'version'),
+        dir,
+        files: await filesUnder(path.join(REPO_ROOT, dir)),
+        frontmatter: fm,
+      });
+    }
+    return skills.sort((a, b) => (a.name < b.name ? -1 : a.name > b.name ? 1 : 0));
+  })());
+}
+
+export async function sourceSkill(name: string): Promise<SourceSkill> {
+  const skill = (await sourceSkills()).find((s) => s.name === name);
+  if (!skill) throw new Error(`no skill named ${name} in the repo`);
+  return skill;
+}
+
+export async function roleSkillNames(): Promise<string[]> {
+  return (await sourceSkills()).filter((s) => s.kind === 'role').map((s) => s.name);
+}
+
+/** agents/<role>/mk-<role>.md, repo-relative POSIX, sorted. */
+export async function sourceRoleFiles(): Promise<string[]> {
+  const out: string[] = [];
+  for (const role of await readdir(path.join(REPO_ROOT, 'agents'), { withFileTypes: true })) {
+    if (!role.isDirectory()) continue;
+    for (const f of await readdir(path.join(REPO_ROOT, 'agents', role.name))) {
+      if (/^mk-.*\.md$/.test(f)) out.push(`agents/${role.name}/${f}`);
+    }
+  }
+  return out.sort();
+}
+
+/** commands/mk-*.md, repo-relative POSIX, sorted. */
+export async function sourceCommandFiles(): Promise<string[]> {
+  return (await readdir(path.join(REPO_ROOT, 'commands')))
+    .filter((f) => /^mk-.*\.md$/.test(f))
+    .map((f) => `commands/${f}`)
+    .sort();
+}
+
+/** Absolute path of the one stack profile in the repo. */
+export const RN_PROFILE_PATH = path.join(REPO_ROOT, 'tech', 'frameworks', 'react-native', 'stack.yaml');
+
+interface RawVariant {
+  extra_core_skills?: string[];
+  task_skills?: string[];
+}
+interface RawProfile {
+  id: string;
+  core_skills: string[];
+  variants: Record<string, RawVariant>;
+}
+
+/** Stack skill names for a variant, read from stack.yaml (plan P3): core + variant extra + variant task skills. */
+export async function stackSkillNames(variant: string): Promise<string[]> {
+  const profile = parse(await readFile(RN_PROFILE_PATH, 'utf8')) as RawProfile;
+  const v = profile.variants[variant];
+  if (!v) throw new Error(`stack.yaml has no variant ${variant}`);
+  return [...profile.core_skills, ...(v.extra_core_skills ?? []), ...(v.task_skills ?? [])].sort();
+}
+
+/** Process skills by convention (BR4): agents/<role>/skills/<name>/ and shared/<name>/ with a SKILL.md. */
+export async function processSkillNames(): Promise<string[]> {
+  return (await sourceSkills())
+    .filter((s) => /^agents\/[^/]+\/skills\/[^/]+$/.test(s.dir) || /^shared\/[^/]+$/.test(s.dir))
+    .map((s) => s.name)
+    .sort();
+}
+
+/** Library skill names (tech/libraries/<ecosystem>/<name>/), never installed (D226). */
+export async function librarySkillNames(): Promise<string[]> {
+  return (await sourceSkills()).filter((s) => s.dir.startsWith('tech/libraries/')).map((s) => s.name).sort();
+}
+
+/** Expected installed targets (project-relative POSIX) for a stack variant, or null for no stack. */
+export interface ExpectedInstall {
+  /** `.claude/commands/mk-*.md` */
+  readonly commands: readonly string[];
+  /** `.claude/agents/mk-*.md` */
+  readonly agents: readonly string[];
+  /** skill names under `.claude/skills/` */
+  readonly skills: readonly string[];
+}
+
+export async function expectedInstall(variant: string | null): Promise<ExpectedInstall> {
+  const commands = (await sourceCommandFiles()).map((f) => `.claude/commands/${path.posix.basename(f)}`).sort();
+  const agents = (await sourceRoleFiles()).map((f) => `.claude/agents/${path.posix.basename(f)}`).sort();
+  const stack = variant === null ? [] : await stackSkillNames(variant);
+  const skills = [...new Set([...(await processSkillNames()), ...stack])].sort();
+  return { commands, agents, skills };
+}

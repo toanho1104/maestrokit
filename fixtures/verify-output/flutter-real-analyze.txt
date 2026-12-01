@@ -1,0 +1,10 @@
+Analyzing fapp...                                               
+
+warning • Unused import: 'dart:io'. Try removing the import directive • lib/bad.dart:1:8 • unused_import
+  error • A value of type 'String' can't be assigned to a variable of type 'int'. Try changing the type of the variable, or casting the right-hand type to 'int' • lib/bad.dart:2:19 • invalid_assignment
+   info • Unnecessary 'new' keyword. Try removing the 'new' keyword • lib/bad.dart:4:15 • unnecessary_new
+warning • The value of the local variable 'x' isn't used. Try removing the variable or using it • test/broken_test.dart:1:18 • unused_local_variable
+  error • Expected to find ';' • test/broken_test.dart:1:20 • expected_token
+  error • Expected an identifier • test/broken_test.dart:1:22 • missing_identifier
+
+6 issues found. (ran in 9.6s)

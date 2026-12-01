@@ -1,0 +1,12 @@
+{
+  "name": "fixture-bare",
+  "version": "0.0.1",
+  "private": true,
+  "dependencies": {
+    "react": "19.1.0",
+    "react-native": "0.81.0"
+  },
+  "devDependencies": {
+    "typescript": "^5.8.0"
+  }
+}

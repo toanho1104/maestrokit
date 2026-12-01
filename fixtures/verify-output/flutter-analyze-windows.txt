@@ -1,0 +1,6 @@
+Analyzing my_app...
+
+  error • The argument type 'String' can't be assigned to the parameter type 'int'. • lib\src\counter.dart:8:22 • argument_type_not_assignable
+   info • Use 'const' with the constructor to improve performance • lib\main.dart:12:14 • prefer_const_constructors
+
+2 issues found. (ran in 3.1s)

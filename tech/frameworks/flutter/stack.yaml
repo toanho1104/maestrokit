@@ -1,0 +1,40 @@
+# Stack profile — Flutter (D241)
+# Agents and scripts read stack-specific facts from here; process skills stay stack-neutral.
+# Lives in the tool repo at tech/frameworks/flutter/; `init` copies the matching profile to .maestrokit/stack.yaml.
+# Generated-file rule (D167): no timestamps or random values in this file.
+# Scope: Flutter 3 / Dart 3 apps (D241); plugins get basic support (D243). Pure Dart packages: tech/languages/dart/.
+
+id: flutter
+detect:                       # pubspec.yaml with `dependencies: flutter: sdk: flutter` (apps and plugins; variant below)
+  manifest: pubspec.yaml
+  sdk: flutter
+variants:                     # first match wins
+  plugin:                     # `flutter: plugin:` section — basic support (D243)
+    detect: { flutter_plugin: true }
+  app:
+    detect: { otherwise: true }
+    extra_core_skills: [flutter-core]
+language: dart
+manifest: pubspec.yaml
+lockfiles: [pubspec.lock]
+source_globs: ["lib/**/*.dart", "test/**/*.dart"]
+library_api_source: "the package's public API in the pub cache (dart doc / source under lib/) or pub.dev docs for the locked version"
+
+commands:                     # no package.json: these are the commands verify and the agents use
+  lint: "flutter analyze"     # analyzer: type errors and lints in one step
+  typecheck_covered_by: lint  # verify prints "– typecheck covered by lint" instead of running it twice
+  test_all: "flutter test"
+  test_related: "flutter test {files}"
+  format: "dart format {files}"
+  install: "flutter pub add {pkg}"    # only after approval at gate ②
+  get: "flutter pub get"
+test_detect:                  # mk-plan test-setup check (D224)
+  any_of: ["pubspec.yaml#dev_dependencies.flutter_test"]
+test_conventions: ["test/**/*_test.dart"]
+
+platforms: [android, ios]
+build_types: [debug, profile, release]
+
+allow_commands: ["flutter analyze", "flutter test", "dart format"]   # init → .claude/settings.local.json; never build/publish
+core_skills: [dart-core, flutter-testing]   # dart-core from tech/languages/dart; apps add flutter-core
+library_ecosystem: pub

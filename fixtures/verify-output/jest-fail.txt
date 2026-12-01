@@ -1,0 +1,35 @@
+PASS src/utils.test.js
+FAIL src/sum.test.js
+  ● Console
+
+    console.log
+      debugging value 3
+
+      at Object.log (src/sum.test.js:4:11)
+
+  sum
+    ✓ adds 1 + 1 (2 ms)
+    ✕ adds 1 + 2 (3 ms)
+
+  ● sum › adds 1 + 2
+
+    expect(received).toBe(expected) // Object.is equality
+
+    Expected: 4
+    Received: 3
+
+      5 | test('adds 1 + 2', () => {
+    > 6 |   expect(sum(1, 2)).toBe(4);
+        |                     ^
+
+      at Object.toBe (src/sum.test.js:6:21)
+
+  ● sum › nested › handles negatives
+
+    expect(received).toBe(expected) // Object.is equality
+
+Test Suites: 1 failed, 1 passed, 2 total
+Tests:       2 failed, 2 passed, 4 total
+Snapshots:   0 total
+Time:        0.512 s
+Ran all test suites.

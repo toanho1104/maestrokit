@@ -1,0 +1,79 @@
+{
+  "name": "maestrokit",
+  "version": "0.1.0-beta.0",
+  "description": "Structured multi-agent workflow and per-project knowledge tree for solo developers using AI coding agents",
+  "keywords": [
+    "claude-code",
+    "ai-agents",
+    "workflow",
+    "react-native",
+    "expo",
+    "cli",
+    "flutter",
+    "dart"
+  ],
+  "license": "MIT",
+  "author": "toanho1104",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/toanho1104/maestrokit.git"
+  },
+  "bugs": {
+    "url": "https://github.com/toanho1104/maestrokit/issues"
+  },
+  "homepage": "https://github.com/toanho1104/maestrokit#readme",
+  "type": "module",
+  "bin": {
+    "maestrokit": "dist/cli.js"
+  },
+  "exports": {
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "dist/",
+    "commands/",
+    "agents/",
+    "shared/",
+    "tech/",
+    "THIRD_PARTY.md"
+  ],
+  "engines": {
+    "node": ">=22.12"
+  },
+  "scripts": {
+    "build": "tsup",
+    "test": "vitest run",
+    "test:cli": "vitest run test/cli",
+    "typecheck": "tsc --noEmit",
+    "lint": "eslint .",
+    "format": "prettier --write .",
+    "check:skills": "node --import tsx scripts/check-skill-versions.ts",
+    "prepack": "npm run build"
+  },
+  "dependencies": {
+    "@clack/prompts": "^1.9.0",
+    "commander": "^15.1.0",
+    "execa": "^10.2.1",
+    "semver": "^7.8.6",
+    "tinyglobby": "^0.2.17",
+    "yaml": "^2.9.1",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@changesets/cli": "^3.0.3",
+    "@commitlint/cli": "^21.2.4",
+    "@commitlint/config-conventional": "^21.2.4",
+    "@eslint/js": "^10.0.1",
+    "@types/node": "^22.20.7",
+    "@types/semver": "^7.8.0",
+    "eslint": "^10.15.0",
+    "eslint-config-prettier": "^10.1.8",
+    "prettier": "^3.10.1",
+    "tsup": "^9.0.0",
+    "tsx": "^4.23.15",
+    "typescript": "^6.0.3",
+    "typescript-eslint": "^8.74.0",
+    "vite": "^8.3.8",
+    "vitest": "^5.1.2"
+  }
+}

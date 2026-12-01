@@ -1,0 +1,25 @@
+00:00 +0: loading test/m/calc_test.dart
+00:00 +0: Calc adds
+00:00 +0 -1: Calc adds [E]
+  Expected: <2>
+    Actual: <1>
+  
+  package:matcher             expect
+  test/m/calc_test.dart 2:49  main.<fn>.<fn>
+  
+00:00 +0 -1: Calc loading spinner
+00:00 +0 -2: Calc loading spinner [E]
+  Expected: <3>
+    Actual: <1>
+  
+  package:matcher             expect
+  test/m/calc_test.dart 2:95  main.<fn>.<fn>
+  
+00:00 +0 -2: Some tests failed.
+
+Failing tests:
+  test/m/calc_test.dart: Calc adds
+  test/m/calc_test.dart: Calc loading spinner
+
+Consider enabling the flag chain-stack-traces to receive more detailed exceptions.
+For example, 'dart test --chain-stack-traces'.

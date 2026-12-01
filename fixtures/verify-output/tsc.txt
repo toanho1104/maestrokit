@@ -1,0 +1,13 @@
+
+> verify-fixture@1.0.0 typecheck
+> tsc --noEmit
+
+src/a.ts(3,7): error TS2322: Type 'string' is not assignable to type 'number'.
+app/(tabs)/index.tsx(12,15): error TS2345: Argument of type '{ id: number; }' is not assignable to parameter of type 'Props'.
+  Property 'name' is missing in type '{ id: number; }' but required in type 'Props'.
+
+Found 2 errors in 2 files.
+
+Errors  Files
+     1  src/a.ts:3
+     1  app/(tabs)/index.tsx:12

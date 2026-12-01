@@ -1,0 +1,7 @@
+Analyzing dpkg...
+
+  error - lib/bad.dart:2:19 - A value of type 'String' can't be assigned to a variable of type 'int'. Try changing the type of the variable, or casting the right-hand type to 'int'. - invalid_assignment
+warning - lib/bad.dart:1:8 - Unused import: 'dart:io'. Try removing the import directive. - unused_import
+   info - lib/bad.dart:3:15 - Unnecessary 'new' keyword. Try removing the 'new' keyword. - unnecessary_new
+
+3 issues found.

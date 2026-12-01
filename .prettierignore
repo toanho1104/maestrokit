@@ -1,0 +1,23 @@
+# Product content is published and copied byte for byte into user projects (D16): never reformat it.
+agents/
+commands/
+rules/
+shared/
+tech/
+templates/
+licenses/
+THIRD_PARTY.md
+README.md
+CLAUDE.md
+LICENSE
+
+# Docs, fixtures and the internal dev workflow
+docs/
+fixtures/
+.claude/
+
+# Generated
+dist/
+coverage/
+node_modules/
+package-lock.json

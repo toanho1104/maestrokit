@@ -1,0 +1,154 @@
+import { readFile } from 'node:fs/promises';
+import { writeFileAtomic } from './atomic-write.js';
+import path from 'node:path';
+import { glob } from 'tinyglobby';
+import { parse } from 'yaml';
+import { loadReader, type ExportFact, type ImportFact } from './code/reader.js';
+import { resolveImport, type ResolveContext } from './code/resolve.js';
+import { gitBlobSha } from './hash.js';
+import { readPubspec } from './project.js';
+import { DEFAULT_KNOWLEDGE_DIR } from './knowledge-dir.js';
+
+export interface MapEntry {
+  readonly path: string;
+  readonly sha: string;
+  readonly exports: ExportFact[];
+  readonly imports: ImportFact[];
+}
+
+export interface CodeMap {
+  readonly version: 1;
+  readonly reader: string;
+  readonly files: MapEntry[];
+}
+
+const SHA_LENGTH = 12;
+const DEFAULT_GLOBS = ['**/*.{ts,tsx,js,jsx}'];
+const IGNORE = ['**/node_modules/**', 'ios/**', 'android/**', 'dist/**', 'build/**'];
+
+async function sourceGlobs(cwd: string, fallback: readonly string[]): Promise<string[]> {
+  try {
+    const data = parse(await readFile(path.join(cwd, '.maestrokit', 'stack.yaml'), 'utf8')) as { source_globs?: unknown } | null;
+    const globs = data?.source_globs;
+    if (Array.isArray(globs) && globs.every((g) => typeof g === 'string') && globs.length > 0) return globs;
+  } catch {
+    // no stack profile
+  }
+  return [...fallback];
+}
+
+/** pubspec `name` when it is a string; missing or invalid pubspec → null (spec dart-reader BR7). */
+async function dartPackageName(cwd: string): Promise<string | null> {
+  try {
+    const name = (await readPubspec(cwd))?.name;
+    return typeof name === 'string' && name !== '' ? name : null;
+  } catch {
+    return null;
+  }
+}
+
+/** tsconfig `paths` + `baseUrl`; comments and trailing commas allowed; invalid → none and a warning. */
+async function tsconfigPaths(cwd: string): Promise<{ paths: Record<string, string[]>; baseUrl: string; warning?: string }> {
+  let text: string;
+  try {
+    text = await readFile(path.join(cwd, 'tsconfig.json'), 'utf8');
+  } catch {
+    return { paths: {}, baseUrl: '.' };
+  }
+  try {
+    const clean = text
+      .replace(/("(?:\\.|[^"\\])*")|\/\*[\s\S]*?\*\/|\/\/[^\n]*/g, (m, s: string | undefined) => s ?? '')
+      .replace(/,(\s*[}\]])/g, '$1');
+    const data = JSON.parse(clean) as { compilerOptions?: { paths?: Record<string, string[]>; baseUrl?: string } };
+    return { paths: data.compilerOptions?.paths ?? {}, baseUrl: data.compilerOptions?.baseUrl ?? '.' };
+  } catch {
+    return { paths: {}, baseUrl: '.', warning: 'tsconfig.json is not valid JSON — import aliases are ignored' };
+  }
+}
+
+export function mapPath(cwd: string, knowledgeDir?: string): string {
+  return path.resolve(cwd, knowledgeDir ?? DEFAULT_KNOWLEDGE_DIR, 'map', 'files.json');
+}
+
+async function previous(file: string): Promise<CodeMap | null> {
+  try {
+    const data = JSON.parse(await readFile(file, 'utf8')) as CodeMap;
+    return data.version === 1 && Array.isArray(data.files) ? data : null;
+  } catch {
+    return null;
+  }
+}
+
+/** Reads the project's source files into `<knowledge>/map/files.json`, re-reading only changed files (BR2–BR4). */
+export async function buildMap(o: { cwd: string; knowledgeDir?: string }): Promise<{ map: CodeMap; reRead: number; warnings: string[] }> {
+  const reader = await loadReader(o.cwd);
+  const files = (
+    await glob(await sourceGlobs(o.cwd, reader.defaultGlobs ?? DEFAULT_GLOBS), { cwd: o.cwd, ignore: IGNORE, onlyFiles: true, dot: false })
+  )
+    .filter((f) => reader.extensions.includes(path.posix.extname(f)))
+    .sort();
+  const out = mapPath(o.cwd, o.knowledgeDir);
+  const old = await previous(out);
+  const oldByPath = new Map((old?.reader === reader.id ? old.files : []).map((f) => [f.path, f]));
+  const tsconfig = await tsconfigPaths(o.cwd);
+  const dart = reader.extensions.includes('.dart');
+  const ctx: ResolveContext = {
+    projectDir: o.cwd,
+    paths: tsconfig.paths,
+    baseUrl: tsconfig.baseUrl,
+    ...(dart ? { dartPackage: await dartPackageName(o.cwd) } : {}),
+  };
+
+  let reRead = 0;
+  const entries: MapEntry[] = [];
+  for (const file of files) {
+    const abs = path.join(o.cwd, ...file.split('/'));
+    const sha = (await gitBlobSha(abs)).slice(0, SHA_LENGTH);
+    let facts = oldByPath.get(file);
+    if (facts?.sha !== sha) {
+      facts = { path: file, sha, ...reader.read(file, await readFile(abs, 'utf8')) };
+      reRead += 1;
+    }
+    entries.push({
+      path: file,
+      sha,
+      exports: facts.exports,
+      imports: facts.imports.map((i) => ({ specifier: i.specifier, names: i.names, resolved: resolveImport(file, i.specifier, ctx) })),
+    });
+  }
+  const map: CodeMap = { version: 1, reader: reader.id, files: entries };
+  const text = `${JSON.stringify(map, null, 2)}\n`;
+  const before = await readFile(out, 'utf8').catch(() => null);
+  if (before !== text) {
+    await writeFileAtomic(out, text);
+  }
+  return { map, reRead, warnings: tsconfig.warning === undefined ? [] : [tsconfig.warning] };
+}
+
+/** Where `name` is exported and which files import it, one level of re-export followed (BR5, plan P3). */
+export function findName(map: CodeMap, name: string): { definitions: { file: string; kind: string }[]; importers: string[] } {
+  const definitions = map.files.flatMap((f) =>
+    f.exports.filter((e) => e.name === name && e.kind !== 'reexport').map((e) => ({ file: f.path, kind: e.kind })),
+  );
+  const defFiles = new Set(definitions.map((d) => d.file));
+  const byPath = new Map(map.files.map((f) => [f.path, f]));
+  // barrels: files that re-export `name` from a definition file
+  const barrels = new Set<string>();
+  for (const f of map.files) {
+    for (const e of f.exports) {
+      if (e.kind !== 'reexport' || (e.name !== name && e.name !== '*')) continue;
+      const target = f.imports.find((i) => i.specifier === e.from)?.resolved;
+      if (target != null && defFiles.has(target)) barrels.add(f.path);
+    }
+  }
+  const importers = new Set<string>();
+  for (const f of map.files) {
+    if (barrels.has(f.path)) continue;
+    for (const i of f.imports) {
+      if (i.resolved === null) continue;
+      if (!(defFiles.has(i.resolved) || barrels.has(i.resolved))) continue;
+      if (i.names.includes(name) || (i.names.includes('*') && byPath.has(i.resolved))) importers.add(f.path);
+    }
+  }
+  return { definitions, importers: [...importers].sort() };
+}

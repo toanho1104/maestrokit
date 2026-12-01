@@ -1,0 +1,7 @@
+Analyzing my_app...
+
+  error • The argument type 'String' can't be assigned to the parameter type 'int'. • lib/src/counter.dart:8:22 • argument_type_not_assignable
+warning • The value of the local variable 'unused' isn't used • lib/src/home_page.dart:30:11 • unused_local_variable
+   info • Use 'const' with the constructor to improve performance • lib/main.dart:12:14 • prefer_const_constructors
+
+3 issues found. (ran in 2.4s)

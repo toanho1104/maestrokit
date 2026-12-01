@@ -1,0 +1,25 @@
+# dependencies and build output
+node_modules/
+dist/
+coverage/
+*.tsbuildinfo
+
+# logs and local files
+*.log
+npm-debug.log*
+.DS_Store
+Thumbs.db
+
+# secrets and local settings
+.env
+.env.*
+!.env.example
+.claude/settings.local.json
+
+# editors
+.vscode/*
+!.vscode/extensions.json
+.idea/
+
+# code map cache of the internal knowledge tree (maestrokit map)
+docs/dev/knowledge/map/

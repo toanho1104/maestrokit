@@ -1,0 +1,6 @@
+00:01 +0 -1: test/models/cart_test.dart: Cart totals sums item prices [E]
+  Expected: <30>
+    Actual: <20>
+00:01 +0 -2: test/models/cart_test.dart: Cart totals sums item prices [E]
+  Pending timers after tearDown.
+00:01 +0 -2: Some tests failed.
