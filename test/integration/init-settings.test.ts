@@ -9,7 +9,7 @@ import { initIn, setupProject, type ProjectSetup, type SetupOptions } from '../h
 import { FLUTTER_APP_PUBSPEC, MAIN_DART } from '../helpers/pubspec.js';
 import { exists, readJson, removeDir, type FixtureName } from '../helpers/temp.js';
 
-// spec 2026-12-01-init-allowlist — init merges safe-command rules into .claude/settings.local.json (BR1–BR8)
+// init allowlist — init merges safe-command rules into .claude/settings.local.json (BR1–BR8)
 
 const SETTINGS_REL = '.claude/settings.local.json';
 const ALWAYS = [

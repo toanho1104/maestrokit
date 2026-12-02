@@ -12,14 +12,14 @@ import { REPO_ROOT } from '../helpers/temp.js';
 const profiles = () => loadStackProfiles(REPO_ROOT);
 
 describe('loadStackProfiles', () => {
-  // Changed in spec 2026-12-01-dart-plugin-basic (P2): tech/languages/*/stack.yaml loads too, after the frameworks.
-  it('P2: loads flutter and react-native from tech/frameworks/, then dart from tech/languages/', async () => {
+  // Changed in Dart package / Flutter plugin support: tech/languages/*/stack.yaml loads too, after the frameworks.
+  it('loads flutter and react-native from tech/frameworks/, then dart from tech/languages/', async () => {
     const all = await profiles();
     expect(all.map((p) => p.id)).toEqual(['flutter', 'react-native', 'dart']);
   });
 });
 
-describe('detectStack (BR3, D211)', () => {
+describe('detectStack (BR3)', () => {
   it('AC1: react-native in dependencies without expo → react-native / bare', async () => {
     const stack = detectStack({ dependencies: { 'react-native': '0.81.0' } }, await profiles());
     expect(stack).toMatchObject({ id: 'react-native', variant: 'bare' });
@@ -61,10 +61,10 @@ describe('detectStack (BR3, D211)', () => {
   });
 });
 
-// spec 2026-12-01-flutter-init (BR1, BR7, P3, P4)
+// Flutter init (BR1, BR7)
 const pubspec = (text: string) => parse(text) as Parameters<typeof pubspecKind>[0];
 
-describe('pubspecKind (BR1, P3)', () => {
+describe('pubspecKind (BR1)', () => {
   it('AC10: Flutter SDK dependency without flutter.plugin → app', () => {
     expect(pubspecKind(pubspec(FLUTTER_APP_PUBSPEC))).toBe('app');
   });
@@ -97,8 +97,8 @@ describe('detectStack with a pubspec (BR1, BR7, AC10)', () => {
     expect(stack?.profile.id).toBe('flutter');
   });
 
-  // Changed in spec 2026-12-01-dart-plugin-basic (BR1): a pubspec without the Flutter SDK dependency is a Dart package,
-  // a plugin is the flutter/plugin variant (the P10 tests expected null for these).
+  // Changed in Dart package / Flutter plugin support (BR1): a pubspec without the Flutter SDK dependency is a Dart package,
+  // a plugin is the flutter/plugin variant (older tests expected null for these).
   it('AC1: Flutter plugin pubspec → flutter / plugin with the Flutter profile', async () => {
     const stack = detectStack(null, await profiles(), pubspec(FLUTTER_PLUGIN_PUBSPEC));
     expect(stack).toMatchObject({ id: 'flutter', variant: 'plugin' });
@@ -122,12 +122,12 @@ describe('detectStack with a pubspec (BR1, BR7, AC10)', () => {
     expect(detectStack(null, await profiles(), pubspec(FLUTTER_APP_PUBSPEC))).toMatchObject({ id: 'flutter', variant: 'app' });
   });
 
-  it('P2: package.json without react-native + pure Dart pubspec → dart (package.json first, then pubspec)', async () => {
+  it('package.json without react-native + pure Dart pubspec → dart (package.json first, then pubspec)', async () => {
     const stack = detectStack({ dependencies: { commander: '^14.0.0' } }, await profiles(), pubspec(DART_PUBSPEC));
     expect(stack).toMatchObject({ id: 'dart', variant: 'package' });
   });
 
-  it('P2: react-native package.json + pure Dart pubspec → react-native wins', async () => {
+  it('react-native package.json + pure Dart pubspec → react-native wins', async () => {
     const stack = detectStack({ dependencies: { 'react-native': '0.81.0' } }, await profiles(), pubspec(DART_PUBSPEC));
     expect(stack).toMatchObject({ id: 'react-native', variant: 'bare' });
   });

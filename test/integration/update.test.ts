@@ -9,9 +9,10 @@ import { editManifest, exists, readJson, removeDir, REPO_ROOT, sha256Hex, writeT
 import {
   countOf, excludeBlock, initWith, makeContent, mtimes, projectState, readRecord, skillMd, updateIn, updateRejects,
 } from '../helpers/update.js';
+import { asInstalledSkillMd, installedSkillMdMismatches } from '../helpers/skill-md.js';
 
-// Spec 2026-12-01-update-uninstall — `maestrokit update` (BR1–BR5, AC1–AC7).
-// Older installs are simulated with an injected content root and package version (plan P1), or by editing install.json.
+// update / uninstall — `maestrokit update` (BR1–BR5, AC1–AC7).
+// Older installs are simulated with an injected content root and package version, or by editing install.json.
 
 const cleanup: string[] = [];
 afterEach(async () => {
@@ -61,6 +62,13 @@ const TARGET: Record<string, string> = {
   'shared/alpha/SKILL.md': '.claude/skills/alpha/SKILL.md',
   'shared/beta/SKILL.md': '.claude/skills/beta/SKILL.md',
   'shared/gamma/SKILL.md': '.claude/skills/gamma/SKILL.md',
+};
+
+/** Installed text of a content file: SKILL.md gets the trimmed frontmatter (install rules BR5), others are copied as is. */
+const want = (v: Record<string, string>, src: string): string => {
+  const t = v[src];
+  if (t === undefined) throw new Error(`no ${src}`);
+  return src.endsWith('/SKILL.md') ? asInstalledSkillMd(t) : t;
 };
 
 /** Project installed from v1 as version 0.1.0. */
@@ -115,13 +123,13 @@ describe('update replaces unchanged files (BR2, BR5, AC2)', () => {
     const { result } = await updateIn(s.projectDir, { contentRoot: await content(V2), version: '0.2.0' });
     for (const [src, target] of Object.entries(TARGET)) {
       if (V2[src] === undefined) continue;
-      expect(await text(s.projectDir, target), target).toBe(V2[src]);
+      expect(await text(s.projectDir, target), target).toBe(want(V2, src));
     }
     const record = await readRecord(s.projectDir);
     expect(record.packageVersion).toBe('0.2.0');
     for (const [src, target] of Object.entries(TARGET)) {
       if (V2[src] === undefined) continue;
-      expect(record.files.find((f) => f.path === target)?.sha256, target).toBe(sha256Hex(V2[src]));
+      expect(record.files.find((f) => f.path === target)?.sha256, target).toBe(sha256Hex(want(V2, src)));
     }
     expect(result.from).toBe('0.1.0');
     expect(result.to).toBe('0.2.0');
@@ -181,11 +189,15 @@ describe('update replaces unchanged files (BR2, BR5, AC2)', () => {
 
     const { result, out } = await updateIn(s.projectDir);
     const current = await readFile(path.join(REPO_ROOT, 'shared', 'mk-plan', 'SKILL.md'), 'utf8');
-    expect(await text(s.projectDir, rel)).toBe(current);
+    // Changed for install rules (TEST-DISPUTE D3): the replacement is the trimmed form of the source (BR5), and the
+    // record's sha is the sha of the installed file.
+    const installed = await text(s.projectDir, rel);
+    expect(installed).not.toBe(old);
+    expect(installedSkillMdMismatches(installed, current)).toEqual([]);
     const after = await readRecord(s.projectDir);
     expect(after.packageVersion).toBe(result.to);
     expect(after.packageVersion).not.toBe('0.0.0-old');
-    expect(after.files.find((f) => f.path === rel)?.sha256).toBe(sha256Hex(current));
+    expect(after.files.find((f) => f.path === rel)?.sha256).toBe(sha256Hex(installed));
     expect(out.stdout()).toContain(`✔ maestrokit 0.0.0-old → ${result.to} updated`);
     expect(out.stdout()).toMatch(/^ {2}\d+ updated · 0 added · 0 removed$/m);
     expect(countOf(result.updated)).toBeGreaterThanOrEqual(1);
@@ -212,18 +224,18 @@ describe('update keeps files the user changed (BR2, BR5, AC3)', () => {
     const s = await installedV1();
     await writeFile(abs(s.projectDir, EDITED), 'my own alpha\n');
     const { result, out } = await updateIn(s.projectDir, { contentRoot: await content(V2), version: '0.2.0', force: true });
-    expect(await text(s.projectDir, EDITED)).toBe(V2['shared/alpha/SKILL.md']);
+    expect(await text(s.projectDir, EDITED)).toBe(want(V2, 'shared/alpha/SKILL.md'));
     expect(result.kept).toEqual([]);
     expect(out.stdout()).not.toContain('kept (you changed it)');
     expect(out.stdout()).not.toContain('--force');
-    expect((await readRecord(s.projectDir)).files.find((f) => f.path === EDITED)?.sha256).toBe(sha256Hex(V2['shared/alpha/SKILL.md']!));
+    expect((await readRecord(s.projectDir)).files.find((f) => f.path === EDITED)?.sha256).toBe(sha256Hex(want(V2, 'shared/alpha/SKILL.md')));
   });
 
-  it('AC3: a deleted recorded file counts as unchanged and is added back (P3)', async () => {
+  it('AC3: a deleted recorded file counts as unchanged and is added back', async () => {
     const s = await installedV1();
     await rm(abs(s.projectDir, EDITED));
     const { result } = await updateIn(s.projectDir, { contentRoot: await content(V2), version: '0.2.0' });
-    expect(await text(s.projectDir, EDITED)).toBe(V2['shared/alpha/SKILL.md']);
+    expect(await text(s.projectDir, EDITED)).toBe(want(V2, 'shared/alpha/SKILL.md'));
     expect(result.kept).toEqual([]);
   });
 });
@@ -340,7 +352,7 @@ describe('update conflicts (BR3, AC6)', () => {
     await writeText(abs(s.projectDir, '.claude/skills/gamma/SKILL.md'), 'my own gamma\n');
     const { result } = await updateIn(s.projectDir, { contentRoot: await content(V2), version: '0.2.0', force: true });
     expect(await text(s.projectDir, '.claude/commands/mk-b.md')).toBe(V2['commands/mk-b.md']);
-    expect(await text(s.projectDir, '.claude/skills/gamma/SKILL.md')).toBe(V2['shared/gamma/SKILL.md']);
+    expect(await text(s.projectDir, '.claude/skills/gamma/SKILL.md')).toBe(want(V2, 'shared/gamma/SKILL.md'));
     expect(result.conflicts).toEqual([]);
     const record = await readRecord(s.projectDir);
     expect(record.files.find((f) => f.path === '.claude/commands/mk-b.md')?.sha256).toBe(sha256Hex(V2['commands/mk-b.md']!));

@@ -8,7 +8,7 @@ import { byModule, setupKnowledgeProject, type KnowledgeProject } from '../helpe
 import { FLUTTER_APP_PUBSPEC, FLUTTER_PROFILE_PATH } from '../helpers/pubspec.js';
 import { makeTempDir, removeDir, writeText } from '../helpers/temp.js';
 
-// spec 2026-12-01-dart-reader · AC6: stale DEP-CHANGED with Dart notes; check-structure with .dart files.
+// Dart reader · AC6: stale DEP-CHANGED with Dart notes; check-structure with .dart files.
 const cleanup: string[] = [];
 afterEach(async () => {
   for (const d of cleanup.splice(0)) await removeDir(d);

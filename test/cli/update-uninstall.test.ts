@@ -4,7 +4,7 @@ import { setupProject, type ProjectSetup } from '../helpers/setup.js';
 import { runCli } from '../helpers/run-cli.js';
 import { exists, makeTempDir, removeDir, snapshotTree } from '../helpers/temp.js';
 
-// Spec 2026-12-01-update-uninstall — the built binary: exit codes and streams (BR1, BR4, BR7, BR8).
+// update / uninstall — the built binary: exit codes and streams (BR1, BR4, BR7, BR8).
 const cleanup: string[] = [];
 afterEach(async () => {
   for (const dir of cleanup.splice(0)) await removeDir(dir);

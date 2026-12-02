@@ -1,9 +1,11 @@
-// spec 2026-12-01-dart-plugin-basic AC9 (BR8) — mk-plan wording for Flutter plugins and pure Dart packages.
+// Dart package / Flutter plugin support, AC9 (BR8) — mk-plan wording for Flutter plugins and pure Dart packages.
 // Content checks by section + keywords, never whole sentences.
 import { readFile } from 'node:fs/promises';
 import path from 'node:path';
 import { execa } from 'execa';
 import { describe, expect, it } from 'vitest';
+import { parse } from 'yaml';
+import { planStructureItem } from '../helpers/content.js';
 import { REPO_ROOT } from '../helpers/temp.js';
 
 const MK_PLAN = 'shared/mk-plan/SKILL.md';
@@ -26,12 +28,23 @@ const greater = (a: number[], b: number[]): boolean => {
 };
 
 describe('mk-plan — Dart package and Flutter plugin (BR8, AC9)', () => {
-  it('AC9: a Dart package installs with `dart pub add`', async () => {
-    expect(await read(MK_PLAN)).toContain('dart pub add');
+  // The install command moved from mk-plan to the Dart profile (`commands.install`).
+  it('AC9: a Dart package installs with `dart pub add` (mk-plan or the Dart profile)', async () => {
+    if ((await read(MK_PLAN)).includes('dart pub add')) return;
+    const c = (parse(await read('tech/languages/dart/stack.yaml')) as { commands: Record<string, unknown> }).commands;
+    expect(c.install).toBe('dart pub add {pkg}');
   });
 
-  it('AC9: test setup check: Dart package → `test` in dev_dependencies; plugin → flutter_test', async () => {
+  // Test-runner detection may move to `.maestrokit/stack.yaml` `test_detect`; then the profiles carry the names.
+  it('AC9: test setup check: Dart package → `test` in dev_dependencies; plugin → flutter_test (mk-plan or test_detect)', async () => {
     const step = section(await read(MK_PLAN), 'Test setup');
+    if (!/Dart package/i.test(step)) {
+      expect(step).toContain('test_detect');
+      const detect = async (rel: string): Promise<string> => JSON.stringify((parse(await read(rel)) as { test_detect: unknown }).test_detect);
+      expect(await detect('tech/languages/dart/stack.yaml')).toContain('dev_dependencies.test');
+      expect(await detect('tech/frameworks/flutter/stack.yaml')).toContain('dev_dependencies.flutter_test');
+      return;
+    }
     const dartLine = step.split('\n').find((l) => /Dart package/i.test(l)) ?? '';
     expect(dartLine, step).toMatch(/`test`/);
     expect(step).toContain('dev_dependencies');
@@ -40,7 +53,7 @@ describe('mk-plan — Dart package and Flutter plugin (BR8, AC9)', () => {
   });
 
   it('AC9: structure item: plugin / Dart package keep the package layout (lib/, lib/src/, test/, example/), no template', async () => {
-    const step = section(await read(MK_PLAN), 'Structure item');
+    const step = await planStructureItem();
     expect(step).toMatch(/plugin/i);
     expect(step).toMatch(/Dart package/i);
     for (const dir of ['lib/src/', 'example/']) expect(step, dir).toContain(dir);
@@ -48,7 +61,7 @@ describe('mk-plan — Dart package and Flutter plugin (BR8, AC9)', () => {
   });
 
   it('AC9: new code goes under lib/src/', async () => {
-    const step = section(await read(MK_PLAN), 'Structure item');
+    const step = await planStructureItem();
     expect(step).toMatch(/new code[^\n]*lib\/src\//i);
   });
 

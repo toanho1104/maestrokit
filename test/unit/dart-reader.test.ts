@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { createDartReader } from '../../src/core/code/dart-reader.js';
 
-// spec 2026-12-01-dart-reader · BR3 (directives), BR4 (public top-level declarations), plan P1/P2.
+// Dart reader · BR3 (directives), BR4 (public top-level declarations).
 interface Facts {
   exports: { name: string; kind: string; from?: string }[];
   imports: { specifier: string; names: string[] }[];
@@ -21,14 +21,14 @@ function read(file: string, text: string): Facts {
 const sortFacts = <T>(list: T[]): T[] => [...list].sort((a, b) => JSON.stringify(a).localeCompare(JSON.stringify(b)));
 const names = (f: Facts, kind: string): string[] => f.exports.filter((e) => e.kind === kind).map((e) => e.name).sort();
 
-describe('createDartReader — identity (plan P1)', () => {
+describe('createDartReader — identity', () => {
   it('AC4 (BR1): id is dart-regex and it reads only .dart files', () => {
     const reader = createDartReader();
     expect(reader.id).toBe('dart-regex');
     expect([...reader.extensions]).toEqual(['.dart']);
   });
 
-  it('AC4 (BR2, plan P3): default globs are lib/**/*.dart and test/**/*.dart', () => {
+  it('AC4 (BR2): default globs are lib/**/*.dart and test/**/*.dart', () => {
     expect([...(createDartReader().defaultGlobs ?? [])].sort()).toEqual(['lib/**/*.dart', 'test/**/*.dart']);
   });
 });

@@ -1,5 +1,5 @@
 // Dev script (npm run check:skills, CI): every product skill has a valid version, bumped when
-// its content changed since the last release tag (D207). Not published.
+// its content changed since the last release tag. Not published.
 import { checkSkillVersions } from '../src/checks/skill-versions.js';
 
 const report = await checkSkillVersions(process.cwd());

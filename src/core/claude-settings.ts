@@ -2,28 +2,36 @@ import { readFile } from 'node:fs/promises';
 import path from 'node:path';
 import type { DetectedStack } from './stack.js';
 
-/** Personal Claude Code settings: never shared, hidden from git by init (spec init-allowlist BR1). */
+/** Personal Claude Code settings: never shared, hidden from git by init. */
 export const SETTINGS_PATH = '.claude/settings.local.json';
 
 const rule = (prefix: string): string => `Bash(${prefix}:*)`;
 
-/** Rules every project gets: the tool's scripts and read-only git (BR2). */
-export const ALWAYS_ALLOW: readonly string[] = ['npx maestrokit', 'git status', 'git diff', 'git log', 'git show', 'git ls-files'].map(rule);
+/** Command prefixes every project gets: the tool's scripts and read-only git. */
+const ALWAYS_PREFIXES: readonly string[] = ['npx maestrokit', 'git status', 'git diff', 'git log', 'git show', 'git ls-files'];
+
+/** Rules every project gets: the tool's scripts and read-only git. */
+export const ALWAYS_ALLOW: readonly string[] = ALWAYS_PREFIXES.map(rule);
 
 export type SettingsPlan =
   | { readonly kind: 'write'; readonly path: string; readonly before: string | null; readonly text: string; readonly added: string[] }
   | { readonly kind: 'skip'; readonly path: string; readonly warning: string }
   | { readonly kind: 'none'; readonly path: string };
 
-/** `Bash(<prefix>:*)` rules: always + the profile's `allow_commands` + the variant's, deduped in that order (P2). */
-export function allowRules(stack: DetectedStack | null): string[] {
+/** Command prefixes the flows run without asking: always + the profile's `allow_commands` + the variant's, deduped in that order. */
+export function allowPrefixes(stack: DetectedStack | null): string[] {
   const prefixes = stack === null ? [] : [...stack.profile.allow_commands, ...(stack.profile.variants[stack.variant]?.allow_commands ?? [])];
-  return [...new Set([...ALWAYS_ALLOW, ...prefixes.map(rule)])];
+  return [...new Set([...ALWAYS_PREFIXES, ...prefixes])];
+}
+
+/** `Bash(<prefix>:*)` rules for Claude Code, from `allowPrefixes`. */
+export function allowRules(stack: DetectedStack | null): string[] {
+  return allowPrefixes(stack).map(rule);
 }
 
 const isMapping = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v);
 
-/** What init will write to the settings file; reads only (BR3, BR4). */
+/** What init will write to the settings file; reads only. */
 export async function planSettings(projectDir: string, rules: readonly string[]): Promise<SettingsPlan> {
   const abs = path.join(projectDir, ...SETTINGS_PATH.split('/'));
   let before: string | null = null;
@@ -61,7 +69,7 @@ export async function planSettings(projectDir: string, rules: readonly string[])
 export type SettingsRemoval = { readonly kind: 'none' } | { readonly kind: 'write'; readonly text: string } | { readonly kind: 'delete' };
 
 /**
- * How uninstall takes back the rules init added (spec update-uninstall BR6, P4): the tool's rules leave `permissions.allow`,
+ * How uninstall takes back the rules init added: the tool's rules leave `permissions.allow`,
  * everything else stays; a file init created that is left with nothing else is deleted. Missing or invalid file → none.
  */
 export async function planSettingsRemoval(

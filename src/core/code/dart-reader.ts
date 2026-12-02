@@ -1,6 +1,6 @@
 import type { CodeReader, ExportFact, FileFacts, ImportFact } from './reader.js';
 
-/** Dart file globs used when no stack profile names them (spec dart-reader BR2). */
+/** Dart file globs used when no stack profile names them. */
 export const DART_GLOBS: readonly string[] = ['lib/**/*.dart', 'test/**/*.dart'];
 
 const IDENT = '[A-Za-z_$][\\w$]*';
@@ -11,7 +11,7 @@ type Frame = { kind: 'string'; quote: string; triple: boolean; raw: boolean } | 
 const isIdentChar = (ch: string | undefined): boolean => ch !== undefined && /[\w$]/.test(ch);
 
 /**
- * One pass over the source (P1): `code` = comments blanked, strings kept (for directives);
+ * One pass over the source: `code` = comments blanked, strings kept (for directives);
  * `bare` = comments and everything inside strings blanked, newlines kept (for declarations).
  * Handles `'''`/`"""`, raw `r'…'`, `${…}` interpolation and nested block comments.
  */
@@ -213,7 +213,7 @@ function stripAnnotations(head: string): string {
 
 const lastIdent = (s: string): string | undefined => new RegExp(`(${IDENT})\\s*$`).exec(s)?.[1];
 
-/** Names a top-level head declares (P2). */
+/** Names a top-level head declares. */
 function classify(rawHead: string): ExportFact[] {
   const head = stripAnnotations(rawHead)
     .replace(/\s+/g, ' ')
@@ -256,7 +256,7 @@ function classify(rawHead: string): ExportFact[] {
   return out;
 }
 
-/** Top-level declarations of the blanked source: heads end at `;` or a body `{` outside brackets (P2). */
+/** Top-level declarations of the blanked source: heads end at `;` or a body `{` outside brackets. */
 function declarations(bare: string): ExportFact[] {
   const found: ExportFact[] = [];
   let head = '';
@@ -297,7 +297,7 @@ function declarations(bare: string): ExportFact[] {
   });
 }
 
-/** Dart reader without the Dart SDK: directives + public top-level names (spec dart-reader, D237). */
+/** Dart reader without the Dart SDK: directives + public top-level names. */
 export function createDartReader(): CodeReader {
   return {
     id: 'dart-regex',

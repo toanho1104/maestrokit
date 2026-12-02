@@ -7,7 +7,7 @@ import { loadStackProfiles } from '../../src/core/stack.js';
 import { DART_PROFILE_PATH, FLUTTER_PROFILE_PATH } from '../helpers/pubspec.js';
 import { REPO_ROOT } from '../helpers/temp.js';
 
-// spec 2026-12-01-init-allowlist AC9 (BR2): the shipped profiles carry the allow_commands prefixes, all safe.
+// init allowlist AC9 (BR2): the shipped profiles carry the allow_commands prefixes, all safe.
 interface RawVariant { allow_commands?: unknown }
 interface RawProfile { allow_commands?: unknown; variants: Record<string, RawVariant> }
 const RN_PROFILE = path.join(REPO_ROOT, 'tech', 'frameworks', 'react-native', 'stack.yaml');
@@ -34,18 +34,18 @@ describe('shipped stack profiles — allow_commands (AC9, BR2)', () => {
     const fl = await load(FLUTTER_PROFILE_PATH);
     expect(sorted(fl.allow_commands)).toEqual(['dart format', 'flutter analyze', 'flutter test']);
     expect(fl.variants.app?.allow_commands ?? []).toEqual([]);
-    // spec 2026-12-01-dart-plugin-basic (P6): the plugin variant adds no rule either
+    // Dart package / Flutter plugin support: the plugin variant adds no rule either
     expect(fl.variants.plugin?.allow_commands ?? []).toEqual([]);
   });
 
-  // spec 2026-12-01-dart-plugin-basic AC4 (BR3)
+  // Dart package / Flutter plugin support AC4 (BR3)
   it('AC4: dart profile lists dart analyze, dart test, dart format; the package variant adds nothing', async () => {
     const d = await load(DART_PROFILE_PATH);
     expect(sorted(d.allow_commands)).toEqual(['dart analyze', 'dart format', 'dart test']);
     expect(d.variants.package?.allow_commands ?? []).toEqual([]);
   });
 
-  // Changed in spec 2026-12-01-dart-plugin-basic (P2): the dart profile loads after the frameworks.
+  // Changed in Dart package / Flutter plugin support: the dart profile loads after the frameworks.
   it('AC9: the shipped profiles still load through the schema', async () => {
     const all = await loadStackProfiles(REPO_ROOT);
     expect(all.map((p) => p.id)).toEqual(['flutter', 'react-native', 'dart']);

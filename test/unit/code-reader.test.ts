@@ -104,7 +104,7 @@ const CASES: readonly Case[] = [
   },
 ];
 
-// spec 2026-11-30-mvp-cleanup: multi-declarator exports (BR1, AC1) and template literals (BR2, AC2).
+// MVP cleanup: multi-declarator exports (BR1, AC1) and template literals (BR2, AC2).
 const CLEANUP_CASES: readonly Case[] = [
   {
     title: 'AC1: export const a = 1, b = f(1, 2), c = [3, 4];',
@@ -191,7 +191,7 @@ const CLEANUP_CASES: readonly Case[] = [
   },
 ];
 
-describe('loadReader (BR1, plan P1)', () => {
+describe('loadReader (BR1)', () => {
   it('AC1: this repo has typescript → the typescript reader', () => {
     expect(readers.typescript?.id).toBe('typescript');
   });

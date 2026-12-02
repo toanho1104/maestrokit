@@ -8,7 +8,7 @@ import { detectStack, loadStackProfiles, type DetectedStack } from '../../src/co
 import { DART_PUBSPEC, FLUTTER_APP_PUBSPEC, FLUTTER_PLUGIN_PUBSPEC } from '../helpers/pubspec.js';
 import { exists, makeTempDir, removeDir, REPO_ROOT, writeText } from '../helpers/temp.js';
 
-// spec 2026-12-01-init-allowlist — safe-command allowlist (BR1–BR4, plan P1, P2)
+// init allowlist — safe-command allowlist (BR1–BR4)
 
 const ALWAYS = [
   'Bash(npx maestrokit:*)',
@@ -46,7 +46,7 @@ describe('ALWAYS_ALLOW (BR2)', () => {
   });
 });
 
-describe('allowRules (BR2, P2)', () => {
+describe('allowRules (BR2)', () => {
   it('AC1: RN Expo → always + RN + Expo rules, in that order', async () => {
     const stack = detectStack({ dependencies: { 'react-native': '0.81.0', expo: '~54.0.0' } }, await profiles());
     expect(allowRules(stack)).toEqual([...ALWAYS, ...RN, ...EXPO]);
@@ -63,7 +63,7 @@ describe('allowRules (BR2, P2)', () => {
     expect(allowRules(stack)).toEqual([...ALWAYS, ...FLUTTER]);
   });
 
-  // spec 2026-12-01-dart-plugin-basic AC4 (BR3)
+  // Dart package / Flutter plugin support AC4 (BR3)
   it('AC4: Dart package → always + dart analyze, dart test, dart format', async () => {
     const stack = detectStack(null, await profiles(), parse(DART_PUBSPEC) as Parameters<typeof detectStack>[2]);
     expect(stack?.id).toBe('dart');
@@ -80,7 +80,7 @@ describe('allowRules (BR2, P2)', () => {
     expect(allowRules(null)).toEqual(ALWAYS);
   });
 
-  it('AC2: duplicates across always, profile and variant are dropped, first position kept (P2)', () => {
+  it('AC2: duplicates across always, profile and variant are dropped, first position kept', () => {
     const profile = StackProfileSchema.parse({
       id: 'x',
       detect: { manifest: 'package.json', dependency: 'x' },
@@ -94,7 +94,7 @@ describe('allowRules (BR2, P2)', () => {
   });
 });
 
-describe('StackProfileSchema allow_commands (P2)', () => {
+describe('StackProfileSchema allow_commands', () => {
   const base = {
     id: 'x',
     detect: { manifest: 'package.json', dependency: 'x' },
@@ -115,7 +115,7 @@ describe('StackProfileSchema allow_commands (P2)', () => {
   });
 });
 
-describe('planSettings (BR3, BR4, P1)', () => {
+describe('planSettings (BR3, BR4)', () => {
   const rules = [...ALWAYS, ...RN];
 
   it('AC1: no file → write plan: before null, text = { permissions: { allow } } with 2-space indent + newline, added = all rules', async () => {

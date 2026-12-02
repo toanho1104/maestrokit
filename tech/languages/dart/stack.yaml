@@ -1,7 +1,7 @@
-# Stack profile — pure Dart package (D243: basic support)
+# Stack profile — pure Dart package
 # Agents and scripts read stack-specific facts from here; process skills stay stack-neutral.
 # Lives in the tool repo at tech/languages/dart/; `init` copies it to .maestrokit/stack.yaml.
-# Generated-file rule (D167): no timestamps or random values in this file.
+# Generated-file rule: no timestamps or random values in this file.
 # Detected when pubspec.yaml has no Flutter SDK dependency (Flutter apps and plugins use tech/frameworks/flutter/).
 
 id: dart
@@ -24,8 +24,9 @@ commands:
   test_related: "dart test {files}"
   format: "dart format {files}"
   install: "dart pub add {pkg}"     # only after approval at gate ②
+  install_dev: "dart pub add --dev {pkg}"
   get: "dart pub get"
-test_detect:                  # mk-plan test-setup check (D224)
+test_detect:                  # mk-plan test-setup check
   any_of: ["pubspec.yaml#dev_dependencies.test"]
 test_conventions: ["test/**/*_test.dart"]
 

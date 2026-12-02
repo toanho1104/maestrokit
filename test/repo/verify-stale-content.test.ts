@@ -27,7 +27,7 @@ describe('skills name the scripts (BR7, AC8)', () => {
 
 });
 
-// Internal twins exist only in the private repo (D250): skipped in the public copy.
+// Internal twins exist only in the private repo: skipped in the public copy.
 describe.skipIf(!hasRepoFile('.claude/skills'))('internal twins name the scripts (BR7, AC8)', () => {
   it.each(['.claude/skills/implement/SKILL.md', '.claude/skills/test/SKILL.md', '.claude/commands/feat.md'])('AC8: internal twin %s uses `node dist/cli.js verify`', async (rel) => {
     expect(await read(rel)).toContain('node dist/cli.js verify');
@@ -35,6 +35,7 @@ describe.skipIf(!hasRepoFile('.claude/skills'))('internal twins name the scripts
 
   it('AC8: internal knowledge twin lookup uses `stale --knowledge docs/dev/knowledge`', async () => {
     const lookup = section(await read('.claude/skills/knowledge/SKILL.md'), 'Lookup');
-    expect(lookup).toContain('node dist/cli.js stale --knowledge docs/dev/knowledge');
+    // script-fixes BR7: module names may sit between `stale` and `--knowledge`
+    expect(lookup).toMatch(/node dist\/cli\.js stale\b[^\n]*--knowledge docs\/dev\/knowledge/);
   });
 });

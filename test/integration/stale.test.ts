@@ -82,7 +82,7 @@ describe('runStale — CHANGED / MISSING / NEW (BR5, AC6)', () => {
     expect(byModule(r.modules, 'core')).toMatchObject({ changed: [], missing: [], new: ['src/c.ts'] });
   });
 
-  it('AC6 (plan P4): NEW is not recursive — a file in a subfolder of a covered folder is not NEW', async () => {
+  it('AC6: NEW is not recursive — a file in a subfolder of a covered folder is not NEW', async () => {
     const p = await project(SRC);
     await p.note('core', ['src/a.ts', 'src/b.ts']);
     await p.note('lib', ['lib/x.ts']);
@@ -137,7 +137,7 @@ describe('runStale — CHANGED / MISSING / NEW (BR5, AC6)', () => {
   });
 });
 
-// spec 2026-11-30-code-map
+// code map
 const TSCONFIG = '{ "compilerOptions": { "baseUrl": ".", "paths": { "@/*": ["src/*"] } } }\n';
 const DEP_SRC = {
   'tsconfig.json': TSCONFIG,
@@ -179,7 +179,7 @@ describe('runStale — DEP-CHANGED (code-map BR7, AC6)', () => {
     expect(byModule(r.modules, 'auth')?.depChanged).not.toContain('src/features/auth/plain.ts');
   });
 
-  it('AC6 (plan P5): a changed dependency no note lists → no DEP-CHANGED', async () => {
+  it('AC6: a changed dependency no note lists → no DEP-CHANGED', async () => {
     const p = await project(DEP_SRC);
     await p.note('auth', ['src/features/auth/use-auth.ts', 'src/features/auth/session.ts', 'src/features/auth/plain.ts']);
     await p.write('src/lib/api.ts', 'export const api = 2;\n');
@@ -207,7 +207,7 @@ describe('runStale — DEP-CHANGED (code-map BR7, AC6)', () => {
   });
 });
 
-// spec 2026-11-30-mvp-cleanup BR6 / AC6 (plan P6)
+// MVP cleanup BR6 / AC6
 describe('runStale — the map is built only when a file is CHANGED (mvp-cleanup BR6, AC6)', () => {
   const MAP_FILE = ['.maestrokit', 'knowledge', 'map', 'files.json'];
 

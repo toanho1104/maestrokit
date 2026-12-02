@@ -4,7 +4,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { FileChanges } from '../../src/core/file-changes.js';
 import { exists, makeTempDir, removeDir, snapshotTree, writeText } from '../helpers/temp.js';
 
-// Spec 2026-12-01-update-uninstall plan P2: every write / delete keeps the original in a backup folder;
+// update / uninstall: every write / delete keeps the original in a backup folder;
 // commit drops the backup, rollback restores the originals and removes what was created (BR9, AC10).
 const cleanup: string[] = [];
 afterEach(async () => {
@@ -24,7 +24,7 @@ async function setup(files: Record<string, string> = {}): Promise<Setup> {
 const abs = (dir: string, rel: string): string => path.join(dir, ...rel.split('/'));
 const backups = async (dir: string): Promise<string[]> => (await readdir(dir)).filter((n) => n.startsWith('.maestrokit-backup'));
 
-describe('FileChanges (P2)', () => {
+describe('FileChanges', () => {
   it('AC10: write of a new file in new folders, then commit → file present, no backup folder', async () => {
     const s = await setup();
     const c = new FileChanges(s.project);

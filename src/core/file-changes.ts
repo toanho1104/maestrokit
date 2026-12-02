@@ -17,7 +17,7 @@ async function present(p: string): Promise<boolean> {
 }
 
 /**
- * File-level transaction for update and uninstall (spec update-uninstall P2): every change first moves the original into
+ * File-level transaction for update and uninstall: every change first moves the original into
  * `.maestrokit-backup-<pid>/` inside the project; `commit` drops the backup, `rollback` puts every original back.
  */
 export class FileChanges {

@@ -24,7 +24,7 @@ afterAll(() => {
   else process.env.GIT_CEILING_DIRECTORIES = savedCeiling;
 });
 
-describe('readProject (BR2, BR8, P7)', () => {
+describe('readProject (BR2, BR8)', () => {
   let root: string;
   beforeEach(async () => {
     root = await makeTempDir();
@@ -61,7 +61,7 @@ describe('readProject (BR2, BR8, P7)', () => {
     ['truncated JSON', '{ "dependencies": '],
     ['a JSON array', '[]'],
     ['a JSON string', '"x"'],
-  ])('P7: package.json that is %s → INVALID_MANIFEST', async (_label, text) => {
+  ])('package.json that is %s → INVALID_MANIFEST', async (_label, text) => {
     await writeFile(path.join(root, 'package.json'), text);
     await expect(readProject(root)).rejects.toSatisfy(isCode('INVALID_MANIFEST'));
   });
@@ -91,8 +91,8 @@ describe('readProject (BR2, BR8, P7)', () => {
   });
 });
 
-// spec 2026-12-01-flutter-init (BR1, BR5, BR6, P1, P2)
-describe('readPubspec (BR1, BR6, P1, P2)', () => {
+// Flutter init (BR1, BR5, BR6)
+describe('readPubspec (BR1, BR6)', () => {
   let root: string;
   beforeEach(async () => {
     root = await makeTempDir();
@@ -127,7 +127,7 @@ describe('readPubspec (BR1, BR6, P1, P2)', () => {
   it.each([
     ['empty', ''],
     ['only a comment', '# nothing yet\n'],
-  ])('P2: an %s pubspec.yaml → {} (treated as pure Dart)', async (_label, text) => {
+  ])('an %s pubspec.yaml → {} (treated as pure Dart)', async (_label, text) => {
     await writeFile(path.join(root, 'pubspec.yaml'), text);
     expect(await readPubspec(root)).toEqual({});
   });
@@ -147,7 +147,7 @@ describe('readPubspec (BR1, BR6, P1, P2)', () => {
     expect((error as MaestroError).hint).toBe(INVALID_PUBSPEC_HINT);
   });
 
-  it('P1: readProject keeps its { manifest, git } shape when a pubspec is present', async () => {
+  it('readProject keeps its { manifest, git } shape when a pubspec is present', async () => {
     await writeFile(path.join(root, 'pubspec.yaml'), FLUTTER_APP_PUBSPEC);
     expect(await readProject(root)).toEqual({ manifest: null, git: null });
   });

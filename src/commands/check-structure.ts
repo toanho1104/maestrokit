@@ -1,7 +1,7 @@
 import { checkStructure } from '../core/structure.js';
 import type { Io } from '../lib/output.js';
 
-/** `maestrokit check-structure [files…] [--knowledge <dir>] [--json]` (BR6); always exit 0. */
+/** `maestrokit check-structure [files…] [--knowledge <dir>] [--json]`; always exit 0. */
 export async function checkStructureCommand(o: { cwd: string; io: Io; files: string[]; knowledge?: string; json: boolean }): Promise<number> {
   const r = await checkStructure({
     cwd: o.cwd,

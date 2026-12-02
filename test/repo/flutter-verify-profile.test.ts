@@ -5,7 +5,7 @@ import { describe, expect, it } from 'vitest';
 import { FLUTTER_PROFILE_PATH } from '../helpers/pubspec.js';
 import { REPO_ROOT } from '../helpers/temp.js';
 
-// spec 2026-12-01-flutter-verify, AC8 (BR2, P5): the shipped Flutter profile tells verify that the analyzer covers typecheck.
+// Flutter verify, AC8 (BR2): the shipped Flutter profile tells verify that the analyzer covers typecheck.
 interface Profile { commands?: Record<string, unknown> }
 const load = async (file: string): Promise<Profile> => parse(await readFile(file, 'utf8')) as Profile;
 

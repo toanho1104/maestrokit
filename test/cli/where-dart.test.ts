@@ -4,7 +4,7 @@ import { setupDartProject } from '../helpers/dart-project.js';
 import { runCli } from '../helpers/run-cli.js';
 import { exists, readJson, removeDir } from '../helpers/temp.js';
 
-// spec 2026-12-01-dart-reader · AC4 (map CLI), AC5 (where CLI) on fixtures/flutter-app.
+// Dart reader · AC4 (map CLI), AC5 (where CLI) on fixtures/flutter-app.
 const cleanup: string[] = [];
 afterEach(async () => {
   for (const d of cleanup.splice(0)) await removeDir(d);

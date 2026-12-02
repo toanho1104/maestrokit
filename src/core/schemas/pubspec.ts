@@ -1,6 +1,6 @@
 import { z } from 'zod';
 
-/** The user's pubspec.yaml, only the fields init reads (spec 2026-12-01-flutter-init, P2). */
+/** The user's pubspec.yaml, only the fields init reads. */
 export const PubspecSchema = z.looseObject({
   name: z.unknown().optional(),
   // a list or string is valid YAML but no Flutter app → dropped, read as pure Dart (step 5 F1)

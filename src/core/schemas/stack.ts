@@ -22,7 +22,7 @@ export const StackProfileSchema = z.looseObject({
     }),
   ),
   core_skills: z.array(z.string()),
-  /** command prefixes init allows in `.claude/settings.local.json` (spec init-allowlist BR2) */
+  /** command prefixes init allows in `.claude/settings.local.json` */
   allow_commands: z.array(z.string()).default([]),
   library_ecosystem: z.enum(['npm', 'pub']),
 });

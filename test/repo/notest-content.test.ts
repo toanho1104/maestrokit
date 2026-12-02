@@ -3,7 +3,7 @@ import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { REPO_ROOT } from '../helpers/temp.js';
 
-// spec 2026-11-30-notest-lean-report: /mk-feat-notest writes and suggests no tests or manual checks.
+// lean /mk-feat-notest report: /mk-feat-notest writes and suggests no tests or manual checks.
 const read = async (): Promise<string> =>
   (await readFile(path.join(REPO_ROOT, 'commands', 'mk-feat-notest.md'), 'utf8')).replace(/\r\n/g, '\n');
 

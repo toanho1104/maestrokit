@@ -27,7 +27,7 @@ async function rejection(run: Promise<void>): Promise<unknown> {
   throw new Error('expected runTransaction to reject, but it resolved');
 }
 
-describe('runTransaction rollback errors (BR3, P3)', () => {
+describe('runTransaction rollback errors (BR3)', () => {
   it('AC4: a failed restore → MaestroError whose paths hold the absolute rollbackTarget and whose hint says "restore it by hand"', async () => {
     const dir = await tempProject();
     const target = path.join(dir, '.git', 'info', 'exclude');
@@ -45,7 +45,7 @@ describe('runTransaction rollback errors (BR3, P3)', () => {
     expect(e.hint ?? '').toContain('restore it by hand');
   });
 
-  it('AC4: the old fixed label is gone from paths (P3) and the placed files were still removed', async () => {
+  it('AC4: the old fixed label is gone from paths and the placed files were still removed', async () => {
     const dir = await tempProject();
     const target = path.join(dir, '.git', 'info', 'exclude');
     const error = (await rejection(

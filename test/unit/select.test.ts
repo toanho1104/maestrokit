@@ -1,3 +1,4 @@
+import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { loadCatalog } from '../../src/core/catalog.js';
 import { selectInstall } from '../../src/core/select.js';
@@ -17,10 +18,10 @@ const skillTargets = (names: readonly string[]): string[] => names.map((n) => `.
 
 async function expectedTargets(variant: string | null): Promise<string[]> {
   const e = await expectedInstall(variant);
-  return [...e.commands, ...e.agents, ...skillTargets(e.skills)].sort();
+  return [...e.commands, ...e.agents, ...e.rules, ...skillTargets(e.skills)].sort();
 }
 
-describe('selectInstall (BR4, P2, P3)', () => {
+describe('selectInstall (BR4)', () => {
   it('AC1: bare RN → commands, agents, process skills and the bare stack skills from stack.yaml', async () => {
     const items = await select({ dependencies: { 'react-native': '0.81.0' } });
     expect(items.map((i) => noSlash(i.target)).sort()).toEqual(await expectedTargets('bare'));
@@ -39,10 +40,20 @@ describe('selectInstall (BR4, P2, P3)', () => {
     expect(items.map((i) => noSlash(i.target)).sort()).toEqual(await expectedTargets(null));
   });
 
-  it('AC1: never selects rules/ or library skills, even when the library is a dependency', async () => {
+  // Changed by install rules (BR4): rules/*.md are now installed to .claude/rules/ (kind `rule`); library skills still never are.
+  it('AC4: selects every rules/*.md as kind `rule` → .claude/rules/<file>, for any stack', async () => {
+    for (const manifest of [{ dependencies: { 'react-native': '0.81.0' } }, null]) {
+      const items = await select(manifest);
+      const rules = items.filter((i) => i.kind === 'rule');
+      expect(rules.map((i) => i.target)).toEqual(['.claude/rules/mk-ask.md', '.claude/rules/mk-rules.md']);
+      for (const r of rules) expect(path.basename(r.source)).toBe(path.posix.basename(r.target));
+      expect(items.filter((i) => i.target.startsWith('.claude/rules/') && i.kind !== 'rule')).toEqual([]);
+    }
+  });
+
+  it('AC1: never selects library skills, even when the library is a dependency', async () => {
     const items = await select({ dependencies: { 'react-native': '0.81.0', zustand: '^5.0.0', expo: '~54.0.0' } });
     const targets = items.map((i) => noSlash(i.target));
-    expect(targets.filter((t) => t.startsWith('.claude/rules'))).toEqual([]);
     for (const lib of await librarySkillNames()) expect(targets, lib).not.toContain(`.claude/skills/${lib}`);
   });
 
@@ -58,9 +69,11 @@ describe('selectInstall (BR4, P2, P3)', () => {
 
   it('AC1: kind matches the target folder', async () => {
     const items = await select({ dependencies: { 'react-native': '0.81.0' } });
+    expect(items.some((i) => i.kind === 'rule')).toBe(true);
     for (const i of items) {
       const folder = i.target.split('/')[1];
-      expect({ commands: 'command', agents: 'agent', skills: 'skill' }[folder ?? ''], i.target).toBe(i.kind);
+      // Changed for install rules (TEST-DISPUTE D2): rules/*.md install to .claude/rules/ as kind rule (BR4).
+      expect({ commands: 'command', agents: 'agent', skills: 'skill', rules: 'rule' }[folder ?? ''], i.target).toBe(i.kind);
     }
   });
 });

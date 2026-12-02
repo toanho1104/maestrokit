@@ -3,7 +3,7 @@ name: flutter-core
 description: Core Flutter 3 rules for app code (widgets, state, lists, theming, screen states, navigation, security, accessibility, platforms). Project conventions win; these are defaults.
 kind: core
 tier: 2
-version: 1.0.0
+version: 1.1.0
 frameworks: [flutter]
 inspired_by: ["Flutter documentation (docs.flutter.dev, CC BY 4.0): performance best practices, state management, app architecture guide, accessibility"]
 ---
@@ -40,16 +40,7 @@ inspired_by: ["Flutter documentation (docs.flutter.dev, CC BY 4.0): performance 
   - Tap targets are at least 48×48 dp; text scales with the system font size (no fixed-height text boxes).
 - **FC-13 (safety) Native and release.** Do not edit `android/` / `ios/` build files or add plugins with native code unless the approved task says so. Never run `flutter build`, signing or store uploads (mk-rules R6).
 
-## Common choices
-Used by `mk-plan` §Library choices: an installed library for the problem always wins; otherwise offer the recommendation at gate ②.
-| Problem | Recommended when none installed | No library is fine when |
-|---|---|---|
-| State management (shared / async state) | `flutter_riverpod` (reuse `flutter_bloc` or `provider` if installed) | one screen's local state → `StatefulWidget` |
-| Forms + validation | built-in `Form` + `TextFormField` validators (`reactive_forms` for many rules or dynamic forms) | always — the built-in form covers most screens |
-| Server data / API calls | `dio` (`http` if installed) | one simple GET → `dart:io` `HttpClient` |
-| Local storage (non-sensitive) | `shared_preferences` | — |
-| Secrets, tokens | `flutter_secure_storage` | never (FC-11) |
-| Navigation | `go_router` | 2–3 screens, no deep links → `Navigator` |
+Library recommendations for `mk-plan` only: `references/common-choices.md`.
 
 ## Quick checks before handoff
 - [ ] No widget-returning helper methods where a widget class fits; `const` where allowed
@@ -59,3 +50,4 @@ Used by `mk-plan` §Library choices: an installed library for the problem always
 - [ ] Loading, empty and error states handled where data loads
 - [ ] No token or secret outside secure storage; nothing sensitive logged
 - [ ] Icon buttons have tooltips or semantics labels
+- [ ] iOS and Android both handled (platform differences, permissions, safe areas)

@@ -7,9 +7,10 @@ import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
 import { MaestroError } from '../../src/core/errors.js';
 import { InstallRecordSchema } from '../../src/core/schemas/record.js';
 import {
-  expectedInstall, librarySkillNames, processSkillNames, RN_PROFILE_PATH, sourceCommandFiles, sourceRoleFiles, sourceSkills,
-  stackSkillNames,
+  expectedInstall, librarySkillNames, processSkillNames, RN_PROFILE_PATH, sourceCommandFiles, sourceRoleFiles, sourceRuleFiles,
+  sourceSkills, stackSkillNames,
 } from '../helpers/content.js';
+import { installedSkillMdMismatches, skillMdParts } from '../helpers/skill-md.js';
 import { git, gitExcludePath, gitStatus } from '../helpers/git.js';
 import {
   DART_PROFILE_PATH, DART_PUBSPEC, DART_STACK_SKILLS, FLUTTER_APP_PUBSPEC, FLUTTER_CORE_SKILLS, FLUTTER_PLUGIN_PUBSPEC,
@@ -97,10 +98,11 @@ describe('init install set (AC1, AC2, BR4)', () => {
     expect((await fileNames(path.join(claude, 'commands'))).map((f) => `.claude/commands/${f}`)).toEqual(expected.commands);
     expect((await fileNames(path.join(claude, 'agents'))).map((f) => `.claude/agents/${f}`)).toEqual(expected.agents);
     expect(await installedSkills(s.projectDir)).toEqual(expected.skills);
-    for (const skill of ['mk-rules', 'mk-test', 'ts-core', 'rn-core', 'rn-testing']) expect(expected.skills).toContain(skill);
+    for (const skill of ['mk-plan', 'mk-test', 'ts-core', 'rn-core', 'rn-testing']) expect(expected.skills).toContain(skill);
   });
 
-  it('AC1: bare → no expo skill, no .claude/rules, no library skill', async () => {
+  // Changed by install rules (BR4): .claude/rules/ now holds the package rules.
+  it('AC1: bare → no expo skill, no library skill; .claude/rules holds only the package rules', async () => {
     const s = await project('bare');
     await initIn(s.projectDir);
     const bare = await stackSkillNames('bare');
@@ -109,10 +111,13 @@ describe('init install set (AC1, AC2, BR4)', () => {
     const skills = await installedSkills(s.projectDir);
     for (const n of expoOnly) expect(skills, n).not.toContain(n);
     for (const n of await librarySkillNames()) expect(skills, n).not.toContain(n);
-    expect(await exists(path.join(s.projectDir, '.claude', 'rules'))).toBe(false);
+    const rules = (await expectedInstall('bare')).rules;
+    expect(rules.length).toBeGreaterThan(0);
+    expect((await fileNames(path.join(s.projectDir, '.claude', 'rules'))).map((f) => `.claude/rules/${f}`)).toEqual(rules);
   });
 
-  it('AC1: every installed file is byte-identical to the package content', async () => {
+  // Changed by install rules (BR5): SKILL.md gets a trimmed frontmatter (body unchanged); every other file is a byte copy.
+  it('AC1: every installed file is byte-identical to the package content (SKILL.md: body identical)', async () => {
     const s = await project('bare');
     await initIn(s.projectDir);
     for (const src of [...(await sourceCommandFiles()), ...(await sourceRoleFiles())]) {
@@ -127,9 +132,18 @@ describe('init install set (AC1, AC2, BR4)', () => {
       const dest = path.join(s.projectDir, '.claude', 'skills', name);
       expect(await listTree(dest), name).toEqual([...src.files]);
       for (const rel of src.files) {
-        const same = (await readFile(abs(dest, rel))).equals(await readFile(abs(abs(REPO_ROOT, src.dir), rel)));
-        expect(same, `${name}/${rel}`).toBe(true);
+        const installed = await readFile(abs(dest, rel));
+        const source = await readFile(abs(abs(REPO_ROOT, src.dir), rel));
+        if (rel === 'SKILL.md') {
+          expect(skillMdParts(installed.toString('utf8'))?.body, `${name}/${rel}`).toBe(skillMdParts(source.toString('utf8'))?.body);
+        } else {
+          expect(installed.equals(source), `${name}/${rel}`).toBe(true);
+        }
       }
+    }
+    for (const src of await sourceRuleFiles()) {
+      const installed = await readFile(path.join(s.projectDir, '.claude', 'rules', path.posix.basename(src)));
+      expect(installed.equals(await readFile(abs(REPO_ROOT, src))), src).toBe(true);
     }
   });
 
@@ -158,7 +172,7 @@ describe('init install set (AC1, AC2, BR4)', () => {
     const skills = await installedSkills(s.projectDir);
     expect(skills).toEqual((await expectedInstall('expo')).skills);
     for (const n of await stackSkillNames('expo')) expect(skills, n).toContain(n);
-    expect(skills).not.toContain('expo-router'); // library skill (D226)
+    expect(skills).not.toContain('expo-router'); // library skill, never installed
   });
 
   it.each([['node-only'], ['no-manifest']] as const)('AC3/AC4: %s → common part only, no stack skills, no stack.yaml', async (fixture) => {
@@ -179,23 +193,30 @@ describe('init install set (AC1, AC2, BR4)', () => {
     expect((await readRecord(s.projectDir)).excludeEntries).toBeNull();
   });
 
-  it('P1: installs from the content root it is given (by convention)', async () => {
+  it('installs from the content root it is given (by convention)', async () => {
     const content = await makeTempDir('mk-content-');
     cleanup.push(content);
     const skill = '---\nname: beta\ndescription: d\nkind: role\ntier: 1\nversion: 1.0.0\n---\n# beta\n';
     await writeText(path.join(content, 'commands', 'mk-a.md'), '# a\n');
     await writeText(path.join(content, 'agents', 'x', 'mk-x.md'), '# x\n');
     await writeText(path.join(content, 'shared', 'beta', 'SKILL.md'), skill);
-    await writeText(path.join(content, 'rules', 'mk-core.md'), '# never installed\n');
+    const rule = '---\npaths: ["x/**"]\n---\n# core rule\n';
+    await writeText(path.join(content, 'rules', 'mk-core.md'), rule);
     const s = await project('node-only');
     await initIn(s.projectDir, { contentRoot: content });
-    // Changed in spec 2026-12-01-init-allowlist (TEST-DISPUTE D1): init also writes settings.local.json (BR1, always rules).
+    // Changed in init allowlist (TEST-DISPUTE D1): init also writes settings.local.json (BR1, always rules).
+    // Changed for install rules (TEST-DISPUTE D1): every rules/*.md of the content root is installed to .claude/rules/ (BR4),
+    // copied byte for byte; SKILL.md gets the trimmed frontmatter (BR5).
     expect(await listTree(path.join(s.projectDir, '.claude'))).toEqual([
       'agents/mk-x.md',
       'commands/mk-a.md',
+      'rules/mk-core.md',
       'settings.local.json',
       'skills/beta/SKILL.md',
     ]);
+    expect(await readFile(path.join(s.projectDir, '.claude', 'rules', 'mk-core.md'), 'utf8')).toBe(rule);
+    const installedSkill = await readFile(path.join(s.projectDir, '.claude', 'skills', 'beta', 'SKILL.md'), 'utf8');
+    expect(installedSkillMdMismatches(installedSkill, skill)).toEqual([]);
   });
 });
 
@@ -216,15 +237,17 @@ describe('init summary wording (BR5, BR6)', () => {
     expect(out.stdout()).not.toMatch(/\b1 (commands|agents|skills)\b/);
   });
 
-  it('AC6: the bare install prints its counts with the right plural ("1 agent", "2 commands", "N skills")', async () => {
+  it('AC6: the bare install prints its counts with the right plural ("1 agent", "4 commands", "N skills")', async () => {
     const s = await project('bare');
     const { out } = await initIn(s.projectDir);
     const e = await expectedInstall('bare');
     const word = (n: number, w: string): string => `${n} ${w}${n === 1 ? '' : 's'}`;
-    expect(out.stdout()).toContain(`${word(e.commands.length, 'command')} · ${word(e.agents.length, 'agent')} · ${word(e.skills.length, 'skill')}`);
+    expect(out.stdout()).toContain(
+      `${word(e.commands.length, 'command')} · ${word(e.agents.length, 'agent')} · ${word(e.skills.length, 'skill')} · ${word(e.rules.length, 'rule')}`,
+    );
   });
 
-  it('AC7: stdout ends with the D236 line', async () => {
+  it('AC7: stdout ends with the "Done. Type /mk-feat" line', async () => {
     const s = await project('bare');
     const { out } = await initIn(s.projectDir);
     expect(lastLine(out.stdout())).toBe('Done. Type `/mk-feat <description>` to start.');
@@ -232,11 +255,11 @@ describe('init summary wording (BR5, BR6)', () => {
 });
 
 describe('init starter files (AC6, BR5)', () => {
-  it('AC6: config.yml holds keepSpecs 0 and language auto', async () => {
+  it('AC6 (p26 AC1): config.yml holds keepSpecs 0, language auto and testerModel inherit', async () => {
     const s = await project('bare');
     await initIn(s.projectDir);
     const config: unknown = parse(await readFile(path.join(s.projectDir, '.maestrokit', 'config.yml'), 'utf8'));
-    expect(config).toEqual({ keepSpecs: 0, language: 'auto' });
+    expect(config).toEqual({ keepSpecs: 0, language: 'auto', testerModel: 'inherit' });
   });
 
   it('AC6: stack.yaml is a byte copy of the react-native profile', async () => {
@@ -268,7 +291,7 @@ describe('init starter files (AC6, BR5)', () => {
     await initIn(s.projectDir);
     const record = await readRecord(s.projectDir);
     const listed = new Map(record.files.map((f) => [f.path, f.sha256.replace(/^sha256:/, '')]));
-    // Changed in spec 2026-12-01-init-allowlist (BR5): .claude/settings.local.json is users' file, never in `files`.
+    // Changed in init allowlist (BR5): .claude/settings.local.json is users' file, never in `files`.
     const installed = (await listTree(path.join(s.projectDir, '.claude')))
       .map((rel) => `.claude/${rel}`)
       .filter((rel) => rel !== '.claude/settings.local.json');
@@ -313,7 +336,7 @@ describe('init when already installed (AC7, BR6)', () => {
     expect(await state(s)).toEqual(before);
   });
 
-  it('AC7: installed is checked before collisions (P4)', async () => {
+  it('AC7: installed is checked before collisions', async () => {
     const s = await project('bare', { files: { '.maestrokit/config.yml': 'keepSpecs: 0\n', '.claude/commands/mk-feat.md': 'mine\n' } });
     const { error } = await initRejects(s.projectDir);
     expect(error).toSatisfy(isCode('ALREADY_INSTALLED'));
@@ -336,7 +359,7 @@ describe('init collisions (AC8, AC9, BR7)', () => {
       files: {
         '.claude/commands/mk-feat.md': 'x\n',
         '.claude/agents/mk-tester.md': 'x\n',
-        '.claude/skills/mk-rules/SKILL.md': 'x\n',
+        '.claude/skills/mk-test/SKILL.md': 'x\n',
       },
     });
     await mkdir(path.join(s.projectDir, '.claude', 'skills', 'mk-plan'), { recursive: true });
@@ -344,7 +367,7 @@ describe('init collisions (AC8, AC9, BR7)', () => {
     const { error } = await initRejects(s.projectDir);
     expect(error).toSatisfy(isCode('PATH_COLLISION'));
     const paths = (error as MaestroError).paths.map((p) => p.replace(/\/$/, ''));
-    for (const p of ['.claude/commands/mk-feat.md', '.claude/agents/mk-tester.md', '.claude/skills/mk-rules', '.claude/skills/mk-plan']) {
+    for (const p of ['.claude/commands/mk-feat.md', '.claude/agents/mk-tester.md', '.claude/skills/mk-test', '.claude/skills/mk-plan']) {
       expect(paths, p).toContain(p);
     }
     expect(await state(s)).toEqual(before);
@@ -379,8 +402,8 @@ describe('init git exclude (AC10, BR8)', () => {
     expect(text.split('\n').filter((l) => l.startsWith('# >>> maestrokit'))).toHaveLength(1);
     const expected = await expectedInstall('bare');
     const block = excludeBlock(text).filter((l) => l.trim() !== '');
-    // Changed in spec 2026-12-01-init-allowlist (BR6): the block also lists .claude/settings.local.json.
-    expect(block).toHaveLength(2 + expected.commands.length + expected.agents.length + expected.skills.length);
+    // Changed in init allowlist (BR6): the block also lists .claude/settings.local.json.
+    expect(block).toHaveLength(2 + expected.commands.length + expected.agents.length + expected.skills.length + expected.rules.length);
     expect(block.some((l) => l.replace(/^\//, '') === '.maestrokit/')).toBe(true);
     expect((await readRecord(s.projectDir)).excludeEntries).toEqual(block);
     expect(await readFile(path.join(s.projectDir, '.gitignore'), 'utf8')).toBe('node_modules/\n');
@@ -482,7 +505,7 @@ describe('init all-or-nothing (AC11, BR9)', () => {
     expect(await stagingLeft(s.projectDir)).toEqual([]);
   });
 
-  it('AC11: invalid package.json → INVALID_MANIFEST "package.json is not valid JSON", nothing written (P7)', async () => {
+  it('AC11: invalid package.json → INVALID_MANIFEST "package.json is not valid JSON", nothing written', async () => {
     const s = await project('bare');
     await writeFile(path.join(s.projectDir, 'package.json'), '{ "dependencies": ');
     const before = await state(s);
@@ -515,8 +538,8 @@ describe('init determinism (AC14, BR11)', () => {
   });
 });
 
-// spec 2026-12-01-flutter-init — Flutter detection in init (BR1–BR7)
-describe('init in a Flutter project (spec 2026-12-01-flutter-init)', () => {
+// Flutter init — Flutter detection in init (BR1–BR7)
+describe('init in a Flutter project (Flutter init)', () => {
   /** A folder with only pubspec.yaml (+ lib/main.dart and the fixture README), no package.json. */
   const flutterProject = (pubspec: string, options: SetupOptions = {}): Promise<ProjectSetup> =>
     project('no-manifest', { ...options, files: { 'pubspec.yaml': pubspec, 'lib/main.dart': MAIN_DART, ...options.files } });
@@ -566,7 +589,7 @@ describe('init in a Flutter project (spec 2026-12-01-flutter-init)', () => {
     expect(await gitStatus(s.repoDir)).toEqual([]);
   });
 
-  // Changed in spec 2026-12-01-dart-plugin-basic (BR4): pure Dart and plugins now get a stack; the P10 "no stack" tests
+  // Changed in Dart package / Flutter plugin support (BR4): pure Dart and plugins now get a stack; the older "no stack" tests
   // for them were replaced by the describe block "init in a Flutter plugin / Dart package" below.
 
   it('AC5: no package.json and no pubspec.yaml → the combined warning, not the old one', async () => {
@@ -663,8 +686,8 @@ describe('init in a Flutter project (spec 2026-12-01-flutter-init)', () => {
   });
 });
 
-// spec 2026-12-01-dart-plugin-basic — Flutter plugins and pure Dart packages get basic support (BR1–BR4)
-describe('init in a Flutter plugin / Dart package (spec 2026-12-01-dart-plugin-basic)', () => {
+// Dart package / Flutter plugin support — Flutter plugins and pure Dart packages get basic support (BR1–BR4)
+describe('init in a Flutter plugin / Dart package (Dart package / Flutter plugin support)', () => {
   const pubspecProject = (pubspec: string): Promise<ProjectSetup> =>
     project('no-manifest', { files: { 'pubspec.yaml': pubspec, 'lib/main.dart': MAIN_DART } });
   const withProcess = async (stack: readonly string[]): Promise<string[]> =>
@@ -696,7 +719,7 @@ describe('init in a Flutter plugin / Dart package (spec 2026-12-01-dart-plugin-b
       expect(await sameBytes(path.join(s.projectDir, '.maestrokit', 'stack.yaml'), FLUTTER_PROFILE_PATH)).toBe(true);
     });
 
-    it('AC1: stdout "Stack: Flutter (plugin)"; the plugin warning on stderr only; old P10 warnings gone', async () => {
+    it('AC1: stdout "Stack: Flutter (plugin)"; the plugin warning on stderr only; old "no stack" warnings gone', async () => {
       const s = await pubspecProject(FLUTTER_PLUGIN_PUBSPEC);
       const { out } = await initIn(s.projectDir);
       expect(out.stdout()).toContain('Stack: Flutter (plugin)');
@@ -756,7 +779,7 @@ describe('init in a Flutter plugin / Dart package (spec 2026-12-01-dart-plugin-b
       expect((parse(await readFile(copy, 'utf8')) as { id: unknown }).id).toBe('dart');
     });
 
-    it('AC3: stdout "Stack: Dart (package)"; the Dart warning on stderr only; old P10 warnings gone', async () => {
+    it('AC3: stdout "Stack: Dart (package)"; the Dart warning on stderr only; old "no stack" warnings gone', async () => {
       const s = await pubspecProject(pubspec);
       const { out } = await initIn(s.projectDir);
       expect(out.stdout()).toContain('Stack: Dart (package)');

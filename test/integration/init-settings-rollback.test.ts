@@ -7,7 +7,7 @@ import { gitExcludePath, gitStatus } from '../helpers/git.js';
 import { initIn, initRejects, setupProject, type ProjectSetup, type SetupOptions } from '../helpers/project.js';
 import { exists, readBytesOrNull, removeDir, snapshotTree } from '../helpers/temp.js';
 
-// spec 2026-12-01-init-allowlist AC7 (BR7): the settings write is the last step of placing (P3).
+// init allowlist AC7 (BR7): the settings write is the last step of placing.
 // TV-04: a real failure at that exact point cannot be produced with real fs, so the first write that lands on
 // `.claude/settings.local.json` (directly, or a temp file named after it that is then renamed) is let through
 // and then fails with EIO — the file on disk is already changed when the error hits, which is the hard case.

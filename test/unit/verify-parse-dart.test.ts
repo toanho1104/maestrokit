@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest';
 import { parseOutput, type Failure } from '../../src/core/verify-parse.js';
 import { REPO_ROOT } from '../helpers/temp.js';
 
-// spec 2026-12-01-dart-plugin-basic — `dart analyze` (BR5) and `dart test` (BR6) parsers.
+// Dart package / Flutter plugin support — `dart analyze` (BR5) and `dart test` (BR6) parsers.
 // Real Dart 3.14 output in fixtures/verify-output/dart-real-*.txt, kept as recorded.
 const CWD = path.resolve(path.sep, 'home', 'dev', 'dpkg');
 async function recorded(name: string): Promise<string> {

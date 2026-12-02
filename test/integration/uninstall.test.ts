@@ -11,7 +11,7 @@ import { exists, readJson, removeDir, writeText, type FixtureName } from '../hel
 import { runUninstall } from '../../src/commands/uninstall.js';
 import { initWith, projectState, readRecord, uninstallIn, uninstallRejects } from '../helpers/update.js';
 
-// Spec 2026-12-01-update-uninstall — `maestrokit uninstall` (BR1, BR6–BR9, AC1, AC8, AC9).
+// update / uninstall — `maestrokit uninstall` (BR1, BR6–BR9, AC1, AC8, AC9).
 
 let savedCeiling: string | undefined;
 beforeAll(() => {
@@ -36,7 +36,7 @@ const abs = (dir: string, rel: string): string => path.join(dir, ...rel.split('/
 const isCode = (e: unknown, code: string): boolean => e instanceof MaestroError && e.code === code;
 const json = (data: unknown): string => `${JSON.stringify(data, null, 2)}\n`;
 
-/** Files the flow writes into .maestrokit/ after init: all of it goes on uninstall (D244). */
+/** Files the flow writes into .maestrokit/ after init: all of it goes on uninstall. */
 async function addFlowFiles(projectDir: string): Promise<void> {
   await writeText(abs(projectDir, '.maestrokit/knowledge/index.md'), '# index\n');
   await writeText(abs(projectDir, '.maestrokit/specs/2026-01-01-x/requirements.md'), '# req\n');

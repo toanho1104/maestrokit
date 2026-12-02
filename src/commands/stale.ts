@@ -1,11 +1,21 @@
 import { runStale } from '../core/knowledge.js';
-import type { Io } from '../lib/output.js';
+import { symbols, type Io } from '../lib/output.js';
 
-/** `maestrokit stale [--knowledge <dir>] [--json]`: always exit 0 (BR5, BR6). */
-export async function staleCommand(o: { cwd: string; io: Io; knowledge?: string; json: boolean }): Promise<number> {
-  const report = await runStale({ cwd: o.cwd, ...(o.knowledge === undefined ? {} : { knowledgeDir: o.knowledge }) });
+/** `maestrokit stale [modules...] [--knowledge <dir>] [--json]`: exit 0; an unknown module name → exit 2 (usage). */
+export async function staleCommand(o: { cwd: string; io: Io; knowledge?: string; json: boolean; modules?: readonly string[] }): Promise<number> {
+  const report = await runStale({
+    cwd: o.cwd,
+    ...(o.knowledge === undefined ? {} : { knowledgeDir: o.knowledge }),
+    ...(o.modules === undefined ? {} : { modules: o.modules }),
+  });
+  if (report.unknown.length > 0) {
+    const known = report.known.join(', ');
+    const names = report.unknown.map((m) => `"${m}"`).join(', ');
+    o.io.stderr.write(`${symbols.error} unknown module ${names} — known: ${known === '' ? 'none' : known}\n`);
+    return 2;
+  }
   if (o.json) {
-    const { found: _found, ...data } = report;
+    const { found: _found, known: _known, ...data } = report;
     o.io.stdout.write(`${JSON.stringify(data)}\n`);
     return 0;
   }

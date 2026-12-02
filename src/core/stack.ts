@@ -15,14 +15,14 @@ export interface DetectedStack {
 
 const sources = new WeakMap<StackProfile, string>();
 
-/** Absolute path of the stack.yaml a profile was loaded from (init copies it, BR5). */
+/** Absolute path of the stack.yaml a profile was loaded from (init copies it). */
 export function profileSource(profile: StackProfile): string | undefined {
   return sources.get(profile);
 }
 
 /** Every `tech/frameworks/<fw>/stack.yaml`, then every `tech/languages/<lang>/stack.yaml`, each group sorted by path. */
 export async function loadStackProfiles(contentRoot: string): Promise<StackProfile[]> {
-  // frameworks first, then languages (spec dart-plugin-basic P2)
+  // frameworks first, then languages
   const files = [
     ...(await glob('tech/frameworks/*/stack.yaml', { cwd: contentRoot })).sort(),
     ...(await glob('tech/languages/*/stack.yaml', { cwd: contentRoot })).sort(),
@@ -41,7 +41,7 @@ export async function loadStackProfiles(contentRoot: string): Promise<StackProfi
 
 const isMapping = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v);
 
-/** What a pubspec describes: a Flutter app, a Flutter plugin, or anything else (pure Dart) (BR1, P3). */
+/** What a pubspec describes: a Flutter app, a Flutter plugin, or anything else (pure Dart). */
 export function pubspecKind(p: Pubspec): 'app' | 'plugin' | 'dart' {
   const flutterDep = isMapping(p.dependencies) ? p.dependencies.flutter : undefined;
   if (!isMapping(flutterDep) || flutterDep.sdk !== 'flutter') return 'dart';
@@ -58,8 +58,8 @@ function firstVariant(profile: StackProfile, has: (name: string) => boolean, plu
 }
 
 /**
- * package.json profiles first (BR7), then pubspec.yaml profiles for a Flutter app (BR1);
- * first matching variant wins (BR3, D211).
+ * package.json profiles first, then pubspec.yaml profiles for a Flutter app;
+ * first matching variant wins.
  */
 export function detectStack(
   manifest: ProjectManifest | null,
@@ -76,7 +76,7 @@ export function detectStack(
     }
   }
   if (pubspec !== null) {
-    // app / plugin → the Flutter profile, anything else → the Dart profile (spec dart-plugin-basic BR1)
+    // app / plugin → the Flutter profile, anything else → the Dart profile
     const kind = pubspecKind(pubspec);
     const sdk = kind === 'dart' ? 'dart' : 'flutter';
     for (const profile of profiles) {

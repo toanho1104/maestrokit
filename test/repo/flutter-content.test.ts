@@ -1,21 +1,22 @@
-// spec 2026-12-01-flutter-content (BR1–BR8) — content checks by file + keywords, never whole sentences.
+// Flutter content (BR1–BR8) — content checks by file + keywords, never whole sentences.
 import { realpathSync } from 'node:fs';
 import { readFile } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import { execa } from 'execa';
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
-import { sourceSkills } from '../helpers/content.js';
+import { parse } from 'yaml';
+import { commonChoices, planStructureItem, sourceSkills } from '../helpers/content.js';
 import { FLUTTER_APP_PUBSPEC, MAIN_DART } from '../helpers/pubspec.js';
+import { installedSkillMdMismatches } from '../helpers/skill-md.js';
 import { initIn, setupProject } from '../helpers/project.js';
 import { exists, hasRepoFile, removeDir, REPO_ROOT } from '../helpers/temp.js';
 
 const DART_CORE = 'tech/languages/dart/dart-core/SKILL.md';
 const FLUTTER_CORE = 'tech/frameworks/flutter/flutter-core/SKILL.md';
 const FLUTTER_TESTING = 'tech/frameworks/flutter/flutter-testing/SKILL.md';
-const RN_CORE = 'tech/frameworks/react-native/rn-core/SKILL.md';
 const MK_PLAN = 'shared/mk-plan/SKILL.md';
-const MK_RULES = 'shared/mk-rules/SKILL.md';
+const MK_RULES = 'rules/mk-rules.md'; // moved from shared/mk-rules/SKILL.md (install rules BR1)
 const STRUCTURE_FLUTTER = 'shared/mk-plan/references/structure-flutter.md';
 const STRUCTURE_EXPO = 'shared/mk-plan/references/structure-expo.md';
 const MK_TESTER = 'agents/tester/mk-tester.md';
@@ -23,7 +24,7 @@ const MK_FEAT_NOTEST = 'commands/mk-feat-notest.md';
 const THIRD_PARTY = 'THIRD_PARTY.md';
 const README = 'README.md';
 const OVERVIEW = 'docs/overview.md';
-/** docs/ is private-repo only (D250): overview assertions are skipped in the public copy. */
+/** docs/ is private-repo only: overview assertions are skipped in the public copy. */
 const NO_OVERVIEW = !hasRepoFile(OVERVIEW);
 
 const read = async (rel: string): Promise<string> =>
@@ -122,8 +123,9 @@ describe('flutter-core (BR1)', () => {
   });
 });
 
+// Common choices live in references/common-choices.md of each core skill (moved there from the skill).
 describe('flutter-core Common choices (BR2)', () => {
-  const choices = async (): Promise<string> => section(await read(FLUTTER_CORE), 'Common choices');
+  const choices = (): Promise<string> => commonChoices('tech/frameworks/flutter/flutter-core');
   const row = async (problem: RegExp): Promise<string> => {
     const found = tableRows(await choices()).find((r) => problem.test(r.split('|')[1] ?? ''));
     if (found === undefined) throw new Error(`no Common choices row for ${String(problem)}`);
@@ -131,7 +133,7 @@ describe('flutter-core Common choices (BR2)', () => {
   };
 
   it('AC2: the table has the same columns as rn-core', async () => {
-    const rnHeader = tableLines(section(await read(RN_CORE), 'Common choices'))[0];
+    const rnHeader = tableLines(await commonChoices('tech/frameworks/react-native/rn-core'))[0];
     expect(tableLines(await choices())[0]).toBe(rnHeader);
   });
 
@@ -167,8 +169,9 @@ describe('flutter-core Common choices (BR2)', () => {
     expect(await row(/navigation/i)).toContain('go_router');
   });
 
-  it('AC2: the section points to mk-plan §Library choices', async () => {
-    expect(await choices()).toContain('Library choices');
+  it('AC2: the choices are tied to mk-plan (§Library choices, or flutter-core says they are for mk-plan)', async () => {
+    const tied = (await choices()).includes('Library choices') || /common-choices\.md[^\n]*mk-plan|mk-plan[^\n]*common-choices\.md/.test(await read(FLUTTER_CORE));
+    expect(tied).toBe(true);
   });
 });
 
@@ -207,10 +210,16 @@ describe('mk-plan Flutter branches (BR4)', () => {
     expect(step).toContain('dev_dependencies');
   });
 
-  it('AC4: install command `flutter pub add` (dev: `--dev`) after gate ②', async () => {
+  // The install commands moved from mk-plan to the Flutter profile (`commands.install`, `commands.install_dev`).
+  it('AC4: install command `flutter pub add` (dev: `--dev`) after gate ②, in mk-plan or the Flutter profile', async () => {
     const text = await read(MK_PLAN);
-    expect(text).toContain('flutter pub add');
-    expect(text).toContain('flutter pub add --dev');
+    if (text.includes('flutter pub add')) {
+      expect(text).toContain('flutter pub add --dev');
+      return;
+    }
+    const c = (parse(await read('tech/frameworks/flutter/stack.yaml')) as { commands: Record<string, unknown> }).commands;
+    expect(c.install).toBe('flutter pub add {pkg}');
+    expect(c.install_dev).toBe('flutter pub add --dev {pkg}');
   });
 
   it('AC4: library APIs come from the locked version (pubspec.lock)', async () => {
@@ -218,15 +227,18 @@ describe('mk-plan Flutter branches (BR4)', () => {
   });
 
   it('AC4: structure count covers `lib test` and the Flutter template', async () => {
-    const step = section(await read(MK_PLAN), 'Structure item');
+    const step = await planStructureItem();
     expect(step).toContain('lib test');
     expect(step).toContain('structure-flutter.md');
   });
 
-  it('AC4: test setup check names flutter_test (Flutter) next to jest (RN)', async () => {
+  // Test-runner detection may move to `.maestrokit/stack.yaml` `test_detect`; then the profiles carry the names.
+  it('AC4: test setup check names flutter_test (Flutter) next to jest (RN), in mk-plan or via test_detect', async () => {
     const step = section(await read(MK_PLAN), 'Test setup');
-    expect(step).toContain('flutter_test');
-    expect(step).toContain('jest');
+    if (step.includes('flutter_test') && step.includes('jest')) return;
+    expect(step).toContain('test_detect');
+    expect(JSON.stringify((parse(await read('tech/frameworks/flutter/stack.yaml')) as { test_detect: unknown }).test_detect)).toContain('flutter_test');
+    expect(JSON.stringify((parse(await read('tech/frameworks/react-native/stack.yaml')) as { test_detect: unknown }).test_detect)).toContain('jest');
   });
 
   it('AC4: references/structure-flutter.md exists', async () => {
@@ -303,7 +315,7 @@ describe('sources, language, versions (BR7)', () => {
     expect(text).toContain('docs.flutter.dev');
   });
 
-  // Vietnamese-only letters and tone-marked vowels (D235: everything that ships is English).
+  // Vietnamese-only letters and tone-marked vowels (everything that ships is English).
   const VIETNAMESE = /[àáâãèéêìíòóôõùúýÀÁÂÃÈÉÊÌÍÒÓÔÕÙÚÝĂăĐđĨĩŨũƠơƯưẠ-ỹ]/u;
   it.each([
     [DART_CORE], [FLUTTER_CORE], [FLUTTER_TESTING], [MK_PLAN], [MK_RULES], [MK_TESTER], [MK_FEAT_NOTEST], [THIRD_PARTY], [README], ...(NO_OVERVIEW ? [] : [[OVERVIEW]]),
@@ -318,10 +330,9 @@ describe('sources, language, versions (BR7)', () => {
     expect((text ?? '').split('\n').filter((l) => VIETNAMESE.test(l))).toEqual([]);
   });
 
-  // versions at base cb42e45: mk-plan 1.2.0, mk-rules 1.1.0
+  // versions at base cb42e45: mk-plan 1.2.0 (mk-rules dropped by install rules: a rule file has no version)
   it.each([
     [MK_PLAN, '1.2.0'],
-    [MK_RULES, '1.1.0'],
   ])('AC7: changed skill %s is bumped above %s', async (rel, before) => {
     expect(greater(semver(version(await read(rel))), semver(before))).toBe(true);
   });
@@ -392,10 +403,11 @@ describe('init installs the new Flutter content (AC9)', () => {
     ['dart-core', DART_CORE],
     ['flutter-core', FLUTTER_CORE],
     ['flutter-testing', FLUTTER_TESTING],
-  ])('AC9: installs %s/SKILL.md identical to the source, version >= 1.0.0', async (name, rel) => {
+  ])('AC9: installs %s/SKILL.md as the trimmed form of the source, version >= 1.0.0', async (name, rel) => {
+    // Changed for install rules (TEST-DISPUTE D4): installed SKILL.md = five-key frontmatter + source body byte for byte (BR5).
     const dir = await flutterApp();
     const text = await installed(dir, name, 'SKILL.md');
-    expect(text).toBe(await read(rel));
+    expect(installedSkillMdMismatches(text, await read(rel))).toEqual([]);
     expect(semver(version(text))[0]).toBeGreaterThanOrEqual(1);
   });
 

@@ -12,19 +12,19 @@ import { REPO_ROOT } from '../helpers/temp.js';
 
 const read = (rel: string): Promise<string> => readFile(path.join(REPO_ROOT, ...rel.split('/')), 'utf8');
 
-// TC31a/b and TC34a–f checked facts of the old content; removed with it (spec 2026-11-30-mk-feat, gate ① Q1).
+// TC31a/b and TC34a–f checked facts of the old content; removed with it (/mk-feat, gate ① Q1).
 describe('stack profile', () => {
-  it('TC34g (N2, D211): stack.yaml bare variant is "otherwise", listed after expo (first match wins)', async () => {
+  it('TC34g (N2): stack.yaml bare variant is "otherwise", listed after expo (first match wins)', async () => {
     const profile = parse(await read('tech/frameworks/react-native/stack.yaml')) as { variants: Record<string, { detect: unknown }> };
     expect(Object.keys(profile.variants)).toEqual(['expo', 'bare']);
     expect(profile.variants.bare?.detect).toEqual({ otherwise: true });
   });
 });
 
-// Vietnamese-only letters and tone-marked vowels (D235: everything that ships is English).
+// Vietnamese-only letters and tone-marked vowels (everything that ships is English).
 const VIETNAMESE = /[àáâãèéêìíòóôõùúýÀÁÂÃÈÉÊÌÍÒÓÔÕÙÚÝĂăĐđĨĩŨũƠơƯưẠ-ỹ]/u;
 
-describe('shipped CLI text (D235, D236)', () => {
+describe('shipped CLI text is English', () => {
   it('AC7: no Vietnamese text anywhere in src/', async () => {
     const { glob } = await import('tinyglobby');
     const files = await glob('src/**/*.ts', { cwd: REPO_ROOT });
@@ -39,7 +39,7 @@ describe('shipped CLI text (D235, D236)', () => {
   });
 });
 
-// spec 2026-12-01-flutter-init (BR2, BR8)
+// Flutter init (BR2, BR8)
 interface RawFlutterProfile {
   id?: unknown;
   detect?: unknown;
@@ -59,7 +59,7 @@ describe('Flutter stack profile (BR2)', () => {
     expect(result.success, JSON.stringify(result.error?.issues)).toBe(true);
   });
 
-  // Changed in spec 2026-12-01-dart-plugin-basic (P6): variants plugin (first) and app.
+  // Changed in Dart package / Flutter plugin support: variants plugin (first) and app.
   it('AC1: id flutter, detected from pubspec.yaml with sdk flutter, variants "plugin" then "app"', async () => {
     const p = await raw();
     expect(p.id).toBe('flutter');
@@ -67,7 +67,7 @@ describe('Flutter stack profile (BR2)', () => {
     expect(Object.keys(p.variants ?? {})).toEqual(['plugin', 'app']);
   });
 
-  it('AC1/AC2 (BR2, P6): plugin detects flutter_plugin and adds no skill; app is "otherwise" and adds flutter-core', async () => {
+  it('AC1/AC2 (BR2): plugin detects flutter_plugin and adds no skill; app is "otherwise" and adds flutter-core', async () => {
     const v = ((await raw()).variants ?? {}) as Record<string, { detect?: unknown; extra_core_skills?: unknown }>;
     expect(v.plugin?.detect).toEqual({ flutter_plugin: true });
     expect(v.plugin?.extra_core_skills ?? []).toEqual([]);
@@ -84,7 +84,7 @@ describe('Flutter stack profile (BR2)', () => {
     expect(Object.values(c)).toContain('dart format {files}');
   });
 
-  // Changed in spec 2026-12-01-dart-plugin-basic (BR2): core_skills dart-core, flutter-testing; flutter-core moved to the app variant.
+  // Changed in Dart package / Flutter plugin support (BR2): core_skills dart-core, flutter-testing; flutter-core moved to the app variant.
   it('AC1: source_globs, library_ecosystem pub and core skills dart-core, flutter-testing', async () => {
     const p = await raw();
     expect(p.source_globs).toEqual(['lib/**/*.dart', 'test/**/*.dart']);
@@ -99,7 +99,7 @@ describe('Flutter stack profile (BR2)', () => {
   });
 });
 
-// spec 2026-12-01-dart-plugin-basic (BR3)
+// Dart package / Flutter plugin support (BR3)
 interface RawDartProfile extends RawFlutterProfile {
   language?: unknown;
   allow_commands?: unknown;
@@ -157,7 +157,7 @@ describe('every profile skill ships (BR8)', () => {
   interface RawProfile { core_skills?: string[]; variants?: Record<string, RawVariant> }
 
   it('AC8: each core_skills / extra_core_skills / task_skills name of every shipped profile is a skill with a semver version', async () => {
-    // Changed in spec 2026-12-01-dart-plugin-basic (P2): language profiles too.
+    // Changed in Dart package / Flutter plugin support: language profiles too.
     const files = (await glob(['tech/frameworks/*/stack.yaml', 'tech/languages/*/stack.yaml'], { cwd: REPO_ROOT })).sort();
     expect(files).toContain('tech/frameworks/flutter/stack.yaml');
     expect(files).toContain('tech/languages/dart/stack.yaml');

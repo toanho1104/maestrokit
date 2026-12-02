@@ -3,7 +3,7 @@ import { MaestroError } from './errors.js';
 import { abs, RECORD_PATH } from './install-set.js';
 import { InstallRecordSchema, type InstallRecord } from './schemas/record.js';
 
-/** `.maestrokit/install.json` of `dir`; missing or invalid → `NOT_INSTALLED` (spec update-uninstall BR1). */
+/** `.maestrokit/install.json` of `dir`; missing or invalid → `NOT_INSTALLED`. */
 export async function readInstallRecord(dir: string): Promise<InstallRecord> {
   const notInstalled = (cause?: unknown): MaestroError =>
     new MaestroError('NOT_INSTALLED', `maestrokit is not installed here (no ${RECORD_PATH})`, {

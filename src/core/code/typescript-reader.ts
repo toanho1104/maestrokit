@@ -15,7 +15,7 @@ function hasModifier(ts: TypescriptApi, node: TS.Node, kind: TS.SyntaxKind): boo
   return mods.some((m) => m.kind === kind);
 }
 
-/** Top-level imports and exports read with the project's TypeScript parser (BR1). */
+/** Top-level imports and exports read with the project's TypeScript parser. */
 export function createTypescriptReader(ts: TypescriptApi): CodeReader {
   return {
     id: 'typescript',

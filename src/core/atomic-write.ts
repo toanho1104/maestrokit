@@ -1,7 +1,7 @@
 import { mkdir, rename, rm, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 
-/** Writes `text` to a temp file next to `target`, then renames it over `target`; a crash never leaves half a file (spec mvp-cleanup BR5). */
+/** Writes `text` to a temp file next to `target`, then renames it over `target`; a crash never leaves half a file. */
 export async function writeFileAtomic(target: string, text: string): Promise<void> {
   const temp = `${target}.${String(process.pid)}.tmp`;
   try {

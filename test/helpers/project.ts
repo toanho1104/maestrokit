@@ -19,7 +19,7 @@ export interface InitRun {
 export interface InitRunOptions {
   readonly now?: () => Date;
   readonly signal?: AbortSignal;
-  /** Content tree to install from (plan P1); default = this repo (package root). */
+  /** Content tree to install from; default = this repo (package root). */
   readonly contentRoot?: string;
 }
 

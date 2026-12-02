@@ -3,7 +3,7 @@ import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { hasRepoFile, REPO_ROOT } from '../helpers/temp.js';
 
-// AC8 (spec 2026-11-30-code-map): skills name `where` for lookups and `check-structure` for placement.
+// AC8 (code map): skills name `where` for lookups and `check-structure` for placement.
 const read = (rel: string): Promise<string> => readFile(path.join(REPO_ROOT, ...rel.split('/')), 'utf8');
 
 describe('skills name where / check-structure (AC8)', () => {
@@ -23,7 +23,7 @@ describe('skills name where / check-structure (AC8)', () => {
   );
 });
 
-// Internal twins exist only in the private repo (D250): skipped in the public copy.
+// Internal twins exist only in the private repo: skipped in the public copy.
 describe.skipIf(!hasRepoFile('.claude/skills'))('internal twins name where / check-structure (AC8)', () => {
   it.each([
     ['.claude/skills/knowledge/SKILL.md', 'node dist/cli.js where'],

@@ -1,10 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import { EXCLUDE_BEGIN, EXCLUDE_END, removeExcludeBlock, upsertExcludeBlock } from '../../src/core/git-exclude.js';
 
-// Spec 2026-12-01-update-uninstall BR6, plan P4: uninstall removes the maestrokit exclude block.
+// update / uninstall BR6: uninstall removes the maestrokit exclude block.
 const BLOCK = [EXCLUDE_BEGIN, '/.maestrokit/', '/.claude/skills/mk-plan/', EXCLUDE_END].join('\n');
 
-describe('removeExcludeBlock (BR6, P4)', () => {
+describe('removeExcludeBlock (BR6)', () => {
   it('AC8: text with only the block → empty text', () => {
     expect(removeExcludeBlock(`${BLOCK}\n`)).toBe('');
   });

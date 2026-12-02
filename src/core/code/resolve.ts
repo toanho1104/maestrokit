@@ -7,14 +7,14 @@ export interface ResolveContext {
   readonly paths: Readonly<Record<string, readonly string[]>>;
   /** tsconfig `compilerOptions.baseUrl`, relative to the project */
   readonly baseUrl: string;
-  /** pubspec `name` of a Dart project: `package:<name>/x` → `lib/x` (spec dart-reader BR5) */
+  /** pubspec `name` of a Dart project: `package:<name>/x` → `lib/x` */
   readonly dartPackage?: string | null;
 }
 
 const EXTENSIONS = ['.ts', '.tsx', '.js', '.jsx'];
 const JS_TO_TS: Readonly<Record<string, readonly string[]>> = { '.js': ['.ts', '.tsx'], '.jsx': ['.tsx'], '.mjs': ['.mts'], '.cjs': ['.cts'] };
 
-/** Exact patterns first, then wildcards by longest prefix before `*`; ties keep tsconfig order (spec mvp-cleanup BR3). */
+/** Exact patterns first, then wildcards by longest prefix before `*`; ties keep tsconfig order. */
 function orderedPaths(paths: Readonly<Record<string, readonly string[]>>): [string, readonly string[]][] {
   const rank = (pattern: string): number => (pattern.includes('*') ? pattern.indexOf('*') : Number.MAX_SAFE_INTEGER);
   return Object.entries(paths).sort(([a], [b]) => rank(b) - rank(a));
@@ -36,7 +36,7 @@ function probe(projectDir: string, rel: string): string | null {
   if (isFile(abs)) return norm;
   for (const ext of EXTENSIONS) if (isFile(abs + ext)) return norm + ext;
   for (const ext of EXTENSIONS) if (isFile(path.join(abs, `index${ext}`))) return `${norm}/index${ext}`;
-  // TypeScript ESM style: `./init.js` names `init.ts` or `init.tsx` (spec mvp-cleanup BR4)
+  // TypeScript ESM style: `./init.js` names `init.ts` or `init.tsx`
   const ext = path.posix.extname(norm);
   for (const swap of JS_TO_TS[ext] ?? []) {
     const ts = norm.slice(0, -ext.length) + swap;
@@ -45,7 +45,7 @@ function probe(projectDir: string, rel: string): string | null {
   return null;
 }
 
-/** Dart URIs (BR5): `dart:` and other packages → null; own package → `lib/`; anything else is relative. */
+/** Dart URIs: `dart:` and other packages → null; own package → `lib/`; anything else is relative. */
 function resolveDart(fromFile: string, uri: string, ctx: ResolveContext): string | null {
   if (uri.startsWith('dart:')) return null;
   if (uri.startsWith('package:')) {
@@ -65,7 +65,7 @@ function exactFile(projectDir: string, rel: string): string | null {
   return isFile(path.join(projectDir, ...norm.split('/'))) ? norm : null;
 }
 
-/** Resolves an import specifier of `fromFile` (project-relative POSIX) to a project file, or null (BR3). */
+/** Resolves an import specifier of `fromFile` (project-relative POSIX) to a project file, or null. */
 export function resolveImport(fromFile: string, specifier: string, ctx: ResolveContext): string | null {
   if (fromFile.endsWith('.dart')) return resolveDart(fromFile, specifier, ctx);
   if (specifier.startsWith('./') || specifier.startsWith('../')) {

@@ -8,7 +8,7 @@ import { createTestIo } from '../helpers/io.js';
 import { editManifest, exists, removeDir } from '../helpers/temp.js';
 import { pathWith, setupVerifyProject, type VerifyProject } from '../helpers/verify-project.js';
 
-// spec 2026-11-30-verify-baseline. Each step script is `node emit.js <file> [code]`: prints <file> (if any)
+// verify baseline. Each step script is `node emit.js <file> [code]`: prints <file> (if any)
 // and exits <code> when it printed something, else 0 — so a test changes a step's output by rewriting a file.
 const EMIT_JS = `const fs = require('node:fs');
 const [file, code = '1'] = process.argv.slice(2);
@@ -76,7 +76,8 @@ describe('verify --save-baseline (BR1, AC1)', () => {
     expect(r.code).toBe(0);
     const data = JSON.parse(await readFile(baselinePath(p), 'utf8')) as { version: number; steps: Record<string, { failed: boolean; parsed: boolean; keys: string[] }> };
     expect(data.version).toBe(1);
-    expect(data.steps.typecheck).toEqual({ failed: true, parsed: true, keys: [TS_A_KEY], exitCode: 2 });
+    // script-fixes plan: a failed step also stores its unread error lines ([] here)
+    expect(data.steps.typecheck).toEqual({ failed: true, parsed: true, keys: [TS_A_KEY], exitCode: 2, unread: [] });
   });
 
   it('AC1 (plan Errors): prints `Baseline saved: N failures (.maestrokit/verify-baseline.json)`', async () => {
@@ -101,7 +102,7 @@ describe('verify --save-baseline (BR1, AC1)', () => {
     expect(data.steps.typecheck).toMatchObject({ failed: false, keys: [] });
   });
 
-  it('P8: Ctrl-C (aborted signal) → exit 130 and no baseline written', async () => {
+  it('Ctrl-C (aborted signal) → exit 130 and no baseline written', async () => {
     const p = await project({ tc: TS_A });
     const c = new AbortController();
     c.abort();
@@ -114,7 +115,7 @@ describe('verify --save-baseline (BR1, AC1)', () => {
   it('plan Errors: writeBaseline returns the number of failures saved', async () => {
     const p = await project({ tc: TS_A + TS_B, lint: '\n/x\n' });
     const report = await runVerify({ cwd: p.dir, signal: signal(), useBaseline: false });
-    const n = await writeBaseline(p.dir, report);
+    const n = await writeBaseline(p.dir, report, null);
     expect(n).toBe(2);
     const { baseline, warning } = await readBaseline(p.dir);
     expect(warning).toBeNull();
@@ -132,7 +133,7 @@ describe('verify against the baseline (BR2–BR4, AC2–AC5)', () => {
     expect(lines(r.stdout)).toContain('✔ typecheck: 1 pre-existing (ignored)');
   });
 
-  it('AC2 (P5): the step is `pass` with preExisting 1, no failures; report ok, baseline true', async () => {
+  it('AC2: the step is `pass` with preExisting 1, no failures; report ok, baseline true', async () => {
     const p = await project({ tc: TS_A });
     await save(p);
     const { code, data } = await json(p);
@@ -296,7 +297,7 @@ describe('compact text output (BR8, AC9)', () => {
   });
 });
 
-describe('--json fields (BR9, P6, AC10)', () => {
+describe('--json fields (BR9, AC10)', () => {
   it('AC10: every step has failures, preExisting, parsed; report has baseline and warning; old fields stay', async () => {
     const p = await project({ tc: TS_A });
     const { data } = await json(p);
@@ -315,7 +316,7 @@ describe('--json fields (BR9, P6, AC10)', () => {
   });
 });
 
-describe('no baseline / bad baseline (BR2, P7, AC11)', () => {
+describe('no baseline / bad baseline (BR2, AC11)', () => {
   it('AC11: no baseline file → every failure counts; exit 1; baseline false', async () => {
     const p = await project({ tc: TS_A });
     const { code, data } = await json(p);
@@ -335,7 +336,7 @@ describe('no baseline / bad baseline (BR2, P7, AC11)', () => {
   it.each([
     ['invalid JSON', '{ not json'],
     ['wrong shape', '{"version": 7, "steps": []}'],
-  ])('P7: %s baseline → warning on stderr, compared as if none', async (_case, text) => {
+  ])('%s baseline → warning on stderr, compared as if none', async (_case, text) => {
     const p = await project({ tc: TS_A });
     await mkdir(path.dirname(baselinePath(p)), { recursive: true });
     await writeFile(baselinePath(p), text);
@@ -344,13 +345,13 @@ describe('no baseline / bad baseline (BR2, P7, AC11)', () => {
     expect(r.stderr).toContain('Baseline unreadable — ignored. Run maestrokit verify --save-baseline.');
   });
 
-  it('P7: readBaseline on a missing file → baseline null, warning null', async () => {
+  it('readBaseline on a missing file → baseline null, warning null', async () => {
     const p = await project();
     expect(await readBaseline(p.dir)).toEqual({ baseline: null, warning: null });
   });
 });
 
-// spec 2026-11-30-mvp-cleanup BR7 / AC7: the printed line, indent included, is at most 160 chars.
+// MVP cleanup BR7 / AC7: the printed line, indent included, is at most 160 chars.
 describe('verify text output — 160 chars incl. indent (mvp-cleanup BR7, AC7)', () => {
   it('AC7: a 400-char message → the printed failure line (with its indent) is ≤ 160', async () => {
     const p = await project({ tc: `src/a.ts(1,1): error TS2322: ${'y'.repeat(400)}\n` });
@@ -370,7 +371,7 @@ describe('verify text output — 160 chars incl. indent (mvp-cleanup BR7, AC7)',
   });
 });
 
-// spec 2026-11-30-mvp-cleanup BR8 / AC8 (plan P8): the baseline stores each failed step's exit code.
+// MVP cleanup BR8 / AC8: the baseline stores each failed step's exit code.
 describe('baseline exit codes (mvp-cleanup BR8, AC8)', () => {
   const CRASH = 'RangeError: Maximum call stack size exceeded\n    at checkSourceFile (tsc.js:1:1)\n';
   /** typecheck now exits with `code` whenever it prints something */
@@ -436,7 +437,7 @@ describe('baseline exit codes (mvp-cleanup BR8, AC8)', () => {
     expect(stepOf(data, 'typecheck')).toMatchObject({ status: 'pass', preExisting: 1 });
   });
 
-  it('BR8 (plan P8): exitCode null in the baseline also keeps today\'s rule', async () => {
+  it('BR8: exitCode null in the baseline also keeps today\'s rule', async () => {
     const p = await project({ tc: TS_A });
     await mkdir(path.dirname(baselinePath(p)), { recursive: true });
     await writeFile(baselinePath(p), `${JSON.stringify({ version: 1, steps: { typecheck: { failed: true, parsed: true, keys: [TS_A_KEY], exitCode: null } } })}\n`);

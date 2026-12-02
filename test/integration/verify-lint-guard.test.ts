@@ -7,7 +7,7 @@ import { createTestIo } from '../helpers/io.js';
 import { removeDir, writeText } from '../helpers/temp.js';
 import { PASSING_SCRIPTS, pathWith, setupVerifyProject, step, type VerifyProject, type VerifyProjectOptions } from '../helpers/verify-project.js';
 
-// Spec 2026-12-01-update-uninstall BR10 / AC11, plan P6: an ESLint-based lint step without an ESLint config is skipped.
+// update / uninstall BR10 / AC11: an ESLint-based lint step without an ESLint config is skipped.
 // Fake `eslint` and `expo` binaries (first on PATH) append to steps.log, so the test proves whether the command ran.
 const cleanup: string[] = [];
 let savedPath: string | undefined;

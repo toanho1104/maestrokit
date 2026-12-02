@@ -43,7 +43,7 @@ async function readManifest(dir: string): Promise<ProjectManifest | null> {
 }
 
 async function readGit(dir: string): Promise<ProjectGit | null> {
-  // reject: false — no git binary or not a repository both mean "no git" (BR2).
+  // reject: false — no git binary or not a repository both mean "no git".
   const result = await execa('git', ['rev-parse', '--show-prefix', '--git-path', 'info/exclude'], {
     cwd: dir,
     reject: false,
@@ -54,14 +54,14 @@ async function readGit(dir: string): Promise<ProjectGit | null> {
   return { excludePath: path.resolve(dir, gitPath.trim()), prefix: prefix.trim() };
 }
 
-/** Reads what init needs to know about the folder it runs in (BR2, BR8, P7). */
+/** Reads what init needs to know about the folder it runs in. */
 export async function readProject(dir: string): Promise<Project> {
   const manifest = await readManifest(dir);
   const git = await readGit(dir);
   return { manifest, git };
 }
 
-/** Reads `pubspec.yaml` of `dir`; null when there is none. Empty or comment-only → `{}` (P2). */
+/** Reads `pubspec.yaml` of `dir`; null when there is none. Empty or comment-only → `{}`. */
 export async function readPubspec(dir: string): Promise<Pubspec | null> {
   let text: string;
   try {

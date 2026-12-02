@@ -3,17 +3,19 @@ name: mk-clarify
 description: Step 1 of /mk-feat — turn the developer's request into a short, testable requirements.md (business rules, acceptance criteria, scope, UI) after checking it against the knowledge tree.
 kind: role
 tier: 1
-version: 1.0.0
+version: 1.2.0
 ---
 
 # mk-clarify
 
 ## Read (R2)
-1. `.maestrokit/knowledge/index.md`, then the module notes the request touches (relevant sections only).
-2. The code entry points those notes name — only to understand what exists, not to design.
-3. An unfinished spec for the same feature (when continuing) — reuse what is still true.
+1. `.maestrokit/knowledge/index.md` — search its keywords first, then the module notes the request touches (relevant sections only).
+2. No matching note → keyword lookup: `npx maestrokit where <name>` and `grep -l <keyword>` (file list only); open only the 2–3 best matches, never scan the project, and write "not in the knowledge tree yet: <area>" in `requirements.md` §Open.
+3. Code only to answer a specific question (does it exist, what does it return) — not to design.
+4. An unfinished spec for the same feature (when continuing) — reuse what is still true.
 
 ## Think
+- A business rule marked `(inferred)` is unconfirmed (read from code): ask the developer when the request depends on it.
 - **Critique first:** contradictions with existing behavior or business rules (`<module>.BR*`), gaps, vague words ("fast", "nice") — each with a recommendation.
 - **Ambiguity scan:** inputs and their limits, errors (network, empty, invalid, no permission), offline, iOS vs Android differences, first launch vs returning user.
 - Request too big (more than ~8 tasks)? Propose slices; this flow takes the first one.
@@ -40,4 +42,4 @@ Screens · states · navigation · design source
 - NEEDS-CONFIRMATION: …
 ```
 Every BR has ≥ 1 AC; every AC can be checked by a test or a manual step. No design here (files, functions): that is `mk-plan`.
-Gate ①: show the goal, scope, BR/AC counts, critique points and open items.
+Gate ①: show the goal, scope, every AC in one short line, critique points and open items.

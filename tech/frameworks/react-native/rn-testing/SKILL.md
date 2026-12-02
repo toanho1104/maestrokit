@@ -3,7 +3,7 @@ name: rn-testing
 description: How to write React Native tests with Jest + React Native Testing Library (queries, user events, async, mocks, traceability). Used by mk-tester to write and check tests; the main agent reads it to understand them.
 kind: core
 tier: 2
-version: 1.0.0
+version: 1.1.0
 frameworks: [react-native]
 libraries: ["@testing-library/react-native", jest]
 inspired_by: [React Native Testing Library docs 14.x (MIT)]
@@ -33,11 +33,13 @@ inspired_by: [React Native Testing Library docs 14.x (MIT)]
 - **RT-08 Traceable names.** Each test name starts with its AC or TC ID: `it('AC2: shows email error and does not call API', …)`.
 - **RT-09 Tests belong to mk-tester.** The main agent never edits, skips or weakens them (mk-rules R4). A test that looks wrong → `TEST-DISPUTE` in `status.md`.
 - **RT-10 Expo projects** use the `jest-expo` preset (per platform projects if the app targets web); Expo Router screens are tested with `expo-router/testing-library` `renderRouter`; native-only Expo modules are mocked at the project's wrapper module.
+- **RT-11 Levels and placement.** Pure logic → unit test; hooks via `renderHook`; screens → component test. Tests sit next to the code as `<name>.test.ts(x)` unless `structure.md` says otherwise. Code with iOS / Android branches (`Platform.OS`, `.ios.tsx` / `.android.tsx`) gets a test per branch.
 
 ## Quick checks before handoff
 - [ ] No `getByTestId` where a role or text query works
 - [ ] No `act(...)` around render or events; no manual `cleanup()`
 - [ ] Every test name carries an AC/TC ID
+- [ ] No `@ts-ignore`, `eslint-disable`, `any`, `.only` or `.skip` in tests
 - [ ] Related tests pass: `test_related` from the stack profile
 
 ## References (open only when needed)

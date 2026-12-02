@@ -18,9 +18,11 @@ export interface SkillItem {
 export interface Catalog {
   readonly commands: readonly Item[];
   readonly agents: readonly Item[];
+  /** `rules/*.md`, installed to `.claude/rules/`. */
+  readonly rules: readonly Item[];
   /** Installed for every project: `agents/*\/skills/*\/`, `shared/*\/`. */
   readonly processSkills: readonly SkillItem[];
-  /** Process and stack skills by name (never `tech/libraries/`, D226). */
+  /** Process and stack skills by name (never `tech/libraries/`). */
   readonly skillsByName: ReadonlyMap<string, SkillItem>;
 }
 
@@ -38,10 +40,11 @@ function toSkill(root: string, skillMd: string): SkillItem {
   return { name: path.posix.basename(rel), dir: path.join(root, ...rel.split('/')), rel };
 }
 
-/** Reads the content tree by convention (BR4, plan P2). */
+/** Reads the content tree by convention. */
 export async function loadCatalog(contentRoot: string): Promise<Catalog> {
   const commands = (await find(contentRoot, ['commands/mk-*.md'])).map(toItem(contentRoot));
   const agents = (await find(contentRoot, ['agents/*/mk-*.md'])).map(toItem(contentRoot));
+  const rules = (await find(contentRoot, ['rules/*.md'])).map(toItem(contentRoot));
   const processSkills = (await find(contentRoot, PROCESS_SKILLS)).map((f) => toSkill(contentRoot, f));
   const stackSkills = (await find(contentRoot, STACK_SKILLS)).map((f) => toSkill(contentRoot, f));
 
@@ -55,5 +58,5 @@ export async function loadCatalog(contentRoot: string): Promise<Catalog> {
     }
     skillsByName.set(skill.name, skill);
   }
-  return { commands, agents, processSkills, skillsByName };
+  return { commands, agents, rules, processSkills, skillsByName };
 }

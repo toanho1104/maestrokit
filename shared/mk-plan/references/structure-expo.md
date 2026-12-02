@@ -1,6 +1,6 @@
 # structure.md template — Expo (Expo Router)
 
-Use for an empty Expo project, or as the tool standard for new code (D231). Copy the rows into `.maestrokit/knowledge/structure.md` after the developer approves them at gate ②; adapt the naming row to what the project already uses.
+Use for an empty Expo project, or as the tool standard for new code. Copy the rows into `.maestrokit/knowledge/structure.md` after the developer approves them at gate ②; adapt the naming row to what the project already uses.
 
 | Kind of file | Folder | Naming |
 |---|---|---|

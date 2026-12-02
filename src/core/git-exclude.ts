@@ -5,7 +5,7 @@ const isBegin = (line: string): boolean => line.startsWith('# >>> maestrokit');
 const isEnd = (line: string): boolean => line.startsWith('# <<< maestrokit');
 
 /**
- * Returns `text` with exactly one maestrokit block holding `entries` (BR8, plan P5). Lines
+ * Returns `text` with exactly one maestrokit block holding `entries`. Lines
  * outside the block are kept as they are; an existing block is replaced in place.
  */
 export function upsertExcludeBlock(text: string, entries: readonly string[]): string {
@@ -22,12 +22,12 @@ export function upsertExcludeBlock(text: string, entries: readonly string[]): st
   return `${out.join(eol)}${eol}`;
 }
 
-/** Escapes the gitignore specials `\\`, `*`, `?`, `[` and a space that ends a path segment (BR1). */
+/** Escapes the gitignore specials `\\`, `*`, `?`, `[` and a space that ends a path segment. */
 export function escapeGitPattern(path: string): string {
   return path.replace(/[\\*?[]/g, (c) => `\\${c}`).replace(/ (?=\/|$)/g, '\\ ');
 }
 
-/** `text` without the maestrokit block and the blank line right after it; no block → unchanged (spec update-uninstall P4). */
+/** `text` without the maestrokit block and the blank line right after it; no block → unchanged. */
 export function removeExcludeBlock(text: string): string {
   const eol = text.includes('\r\n') ? '\r\n' : '\n';
   const lines = text === '' ? [] : text.split(/\r?\n/);

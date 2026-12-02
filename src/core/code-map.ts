@@ -37,7 +37,7 @@ async function sourceGlobs(cwd: string, fallback: readonly string[]): Promise<st
   return [...fallback];
 }
 
-/** pubspec `name` when it is a string; missing or invalid pubspec → null (spec dart-reader BR7). */
+/** pubspec `name` when it is a string; missing or invalid pubspec → null. */
 async function dartPackageName(cwd: string): Promise<string | null> {
   try {
     const name = (await readPubspec(cwd))?.name;
@@ -79,14 +79,40 @@ async function previous(file: string): Promise<CodeMap | null> {
   }
 }
 
-/** Reads the project's source files into `<knowledge>/map/files.json`, re-reading only changed files (BR2–BR4). */
-export async function buildMap(o: { cwd: string; knowledgeDir?: string }): Promise<{ map: CodeMap; reRead: number; warnings: string[] }> {
-  const reader = await loadReader(o.cwd);
-  const files = (
-    await glob(await sourceGlobs(o.cwd, reader.defaultGlobs ?? DEFAULT_GLOBS), { cwd: o.cwd, ignore: IGNORE, onlyFiles: true, dot: false })
-  )
+/** Project-relative POSIX paths of the source files the map reads, sorted. */
+async function sourceFiles(cwd: string, reader: { readonly extensions: readonly string[]; readonly defaultGlobs?: readonly string[] }): Promise<string[]> {
+  return (await glob(await sourceGlobs(cwd, reader.defaultGlobs ?? DEFAULT_GLOBS), { cwd, ignore: IGNORE, onlyFiles: true, dot: false }))
     .filter((f) => reader.extensions.includes(path.posix.extname(f)))
     .sort();
+}
+
+/** How many source files the map would read (same globs and ignores), without reading them. */
+export async function countSourceFiles(cwd: string): Promise<number> {
+  return (await sourceFiles(cwd, await loadReader(cwd))).length;
+}
+
+/** The `n` files imported by the most other files: importer count desc, then path asc; never-imported files left out. */
+export function topImported(map: CodeMap, n: number): { file: string; importers: number; exports: string[] }[] {
+  const importers = new Map<string, Set<string>>();
+  for (const f of map.files) {
+    for (const i of f.imports) {
+      if (i.resolved === null || i.resolved === f.path) continue;
+      const set = importers.get(i.resolved) ?? new Set<string>();
+      set.add(f.path);
+      importers.set(i.resolved, set);
+    }
+  }
+  return map.files
+    .filter((f) => (importers.get(f.path)?.size ?? 0) > 0)
+    .map((f) => ({ file: f.path, importers: importers.get(f.path)?.size ?? 0, exports: f.exports.map((e) => e.name) }))
+    .sort((a, b) => b.importers - a.importers || (a.file < b.file ? -1 : a.file > b.file ? 1 : 0))
+    .slice(0, n);
+}
+
+/** Reads the project's source files into `<knowledge>/map/files.json`, re-reading only changed files. */
+export async function buildMap(o: { cwd: string; knowledgeDir?: string }): Promise<{ map: CodeMap; reRead: number; warnings: string[] }> {
+  const reader = await loadReader(o.cwd);
+  const files = await sourceFiles(o.cwd, reader);
   const out = mapPath(o.cwd, o.knowledgeDir);
   const old = await previous(out);
   const oldByPath = new Map((old?.reader === reader.id ? old.files : []).map((f) => [f.path, f]));
@@ -125,7 +151,7 @@ export async function buildMap(o: { cwd: string; knowledgeDir?: string }): Promi
   return { map, reRead, warnings: tsconfig.warning === undefined ? [] : [tsconfig.warning] };
 }
 
-/** Where `name` is exported and which files import it, one level of re-export followed (BR5, plan P3). */
+/** Where `name` is exported and which files import it, one level of re-export followed. */
 export function findName(map: CodeMap, name: string): { definitions: { file: string; kind: string }[]; importers: string[] } {
   const definitions = map.files.flatMap((f) =>
     f.exports.filter((e) => e.name === name && e.kind !== 'reexport').map((e) => ({ file: f.path, kind: e.kind })),

@@ -12,9 +12,9 @@ const blockOf = (text: string): string[] => {
   if (start < 0 || end < start) throw new Error(`no maestrokit block in:\n${text}`);
   return all.slice(start + 1, end);
 };
-const ENTRIES = ['.maestrokit/', '.claude/agents/mk-tester.md', '.claude/skills/mk-rules/'];
+const ENTRIES = ['.maestrokit/', '.claude/agents/mk-tester.md', '.claude/skills/mk-test/'];
 
-describe('upsertExcludeBlock (BR8, P5)', () => {
+describe('upsertExcludeBlock (BR8)', () => {
   it('AC10: empty text → one marked block holding exactly the entries, ending in a newline', () => {
     const text = upsertExcludeBlock('', ENTRIES);
     expect(beginCount(text)).toBe(1);
@@ -52,7 +52,7 @@ describe('upsertExcludeBlock (BR8, P5)', () => {
   });
 });
 
-describe('escapeGitPattern (BR1, P1)', () => {
+describe('escapeGitPattern (BR1)', () => {
   it.each([
     ['a*b/', 'a\\*b/'],
     ['x?/', 'x\\?/'],

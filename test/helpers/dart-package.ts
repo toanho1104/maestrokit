@@ -4,7 +4,7 @@ import { DART_PROFILE_PATH, DART_PUBSPEC } from './pubspec.js';
 import { makeTempDir } from './temp.js';
 
 /**
- * Temp pure Dart packages for `verify` (spec 2026-12-01-dart-plugin-basic). No src/ imports.
+ * Temp pure Dart packages for `verify` (Dart package / Flutter plugin support). No src/ imports.
  *
  * Layout: `<root>/project` (pubspec.yaml, lib/my_lib.dart, bin/main.dart, `.maestrokit/stack.yaml` = the shipped Dart profile,
  * no package.json), `<root>/bin` (a fake `dart` for sh and cmd.exe — put it first on PATH), `<root>/out` (what the fake prints).

@@ -4,10 +4,10 @@ import { execa } from 'execa';
 import { describe, expect, it } from 'vitest';
 import { REPO_ROOT } from '../helpers/temp.js';
 
-// Spec 2026-12-01-flutter-dogfood, §Amendment (BR6, BR7).
+// Flutter dogfood, §Amendment (BR6, BR7).
 const MK_FEAT = 'commands/mk-feat.md';
 const MK_FEAT_NOTEST = 'commands/mk-feat-notest.md';
-const MK_RULES = 'shared/mk-rules/SKILL.md';
+const MK_RULES = 'rules/mk-rules.md'; // moved from shared/mk-rules/SKILL.md (install rules BR1)
 
 const read = async (rel: string): Promise<string> =>
   (await readFile(path.join(REPO_ROOT, ...rel.split('/')), 'utf8')).replace(/\r\n/g, '\n');
@@ -22,10 +22,13 @@ describe('mk-feat reads each step skill (BR6)', () => {
     expect(line).toMatch(/\bread/i);
   });
 
-  it('AC6: the step skill is read once per flow, before its step', async () => {
+  // Changed by install rules (BR7): "once per flow" → before the step, in every new session and after a compaction.
+  it('AC6: the step skill is read before its step, in every new session and after a compaction', async () => {
     const text = await read(MK_FEAT);
-    expect(text).toMatch(/once per flow/i);
+    expect(text).not.toMatch(/once per flow/i);
     expect(text).toMatch(/before (each|every|the) step/i);
+    expect(text).toMatch(/new session/i);
+    expect(text).toMatch(/compaction/i);
   });
 
   it('AC6: step 4 reads the stack `core_skills` from `.maestrokit/stack.yaml` when the task edits app code', async () => {
@@ -91,15 +94,7 @@ describe('mk-rules simple commands (BR7)', () => {
     expect(line).toContain('$(');
     expect(line).toMatch(/allowlist/i);
   });
-
-  it('AC7: mk-rules is version >= 1.3.0', async () => {
-    // >= not ===: later flows bump skills again (D207)
-    const parts = (v: string | undefined): number[] => (v ?? '').split('.').map(Number);
-    const [a, b] = [parts(version(await read(MK_RULES))), parts('1.3.0')];
-    expect(a).toHaveLength(3);
-    const cmp = a[0] !== b[0] ? a[0]! - b[0]! : a[1] !== b[1] ? a[1]! - b[1]! : a[2]! - b[2]!;
-    expect(cmp, `version ${a.join('.')} < 1.3.0`).toBeGreaterThanOrEqual(0);
-  });
+  // install rules: 'mk-rules is version >= 1.3.0' dropped — the rule file (rules/mk-rules.md) carries no version.
 
   it('AC7: npm run check:skills passes', async () => {
     const r = await execa(process.execPath, ['--import', 'tsx', 'scripts/check-skill-versions.ts'], { cwd: REPO_ROOT, reject: false, env: { NO_COLOR: '1', CI: '1' } });

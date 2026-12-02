@@ -5,7 +5,7 @@ import { failureKey, formatFailure, parseOutput, type Failure } from '../../src/
 import { newFailures } from '../../src/core/verify-baseline.js';
 import { REPO_ROOT } from '../helpers/temp.js';
 
-// Captured tool output (spec 2026-11-30-verify-baseline, BR5). `<CWD>/x/y` → absolute native path under CWD.
+// Captured tool output (verify baseline, BR5). `<CWD>/x/y` → absolute native path under CWD.
 const CWD = path.resolve(path.sep, 'home', 'dev', 'app');
 async function captured(name: string): Promise<string> {
   const text = await readFile(path.join(REPO_ROOT, 'fixtures', 'verify-output', name), 'utf8');
@@ -33,17 +33,17 @@ describe('parseOutput — tsc (BR5, AC6)', () => {
     ]);
   });
 
-  it('AC6 (P4): ANSI colour codes are stripped before parsing', () => {
+  it('AC6: ANSI colour codes are stripped before parsing', () => {
     const coloured = `${ESC}[96msrc/a.ts${ESC}[0m:${ESC}[93m3${ESC}[0m:${ESC}[93m7${ESC}[0m - ${ESC}[91merror${ESC}[0m${ESC}[90m TS2322: ${ESC}[0mType 'string' is not assignable to type 'number'.\n`;
     expect(pick(parseOutput(coloured, CWD).failures)).toEqual([['src/a.ts', 3, 'TS2322', "Type 'string' is not assignable to type 'number'."]]);
   });
 
-  it('AC6 (P4): CRLF output and `\\` separators → POSIX project-relative file', () => {
+  it('AC6: CRLF output and `\\` separators → POSIX project-relative file', () => {
     const out = crlf('src\\screens\\Home.tsx(4,2): error TS2304: Cannot find name \'foo\'.\n');
     expect(pick(parseOutput(out, CWD).failures)).toEqual([['src/screens/Home.tsx', 4, 'TS2304', "Cannot find name 'foo'."]]);
   });
 
-  it('AC6 (P4): an absolute path inside cwd becomes project-relative', () => {
+  it('AC6: an absolute path inside cwd becomes project-relative', () => {
     const abs = path.join(CWD, 'src', 'a.ts');
     const r = parseOutput(`${abs}(3,7): error TS2322: Type 'string' is not assignable to type 'number'.\n`, CWD);
     expect(r.failures.map((f) => f.file)).toEqual(['src/a.ts']);
@@ -66,7 +66,7 @@ describe('parseOutput — ESLint stylish (BR5, AC6)', () => {
     ]);
   });
 
-  it('AC6 (P4): CRLF ESLint output parses to the same failures', async () => {
+  it('AC6: CRLF ESLint output parses to the same failures', async () => {
     const text = await captured('eslint-stylish.txt');
     expect(pick(parseOutput(crlf(text), CWD).failures)).toEqual(pick(parseOutput(text, CWD).failures));
   });
@@ -118,7 +118,7 @@ describe('parseOutput — Vitest suite-level failure (step 5 F1)', () => {
 describe('parseOutput — no tests (BR7, AC8)', () => {
   it.each(['jest-no-tests.txt', 'vitest-no-tests.txt'])('AC8: %s → noTests true, no failures', async (name) => {
     const r = parseOutput(await captured(name), CWD);
-    expect(r).toEqual({ failures: [], noTests: true });
+    expect(r).toEqual({ failures: [], noTests: true, unread: [] });
   });
 
   it('AC8: failing tests → noTests false', async () => {
@@ -127,8 +127,13 @@ describe('parseOutput — no tests (BR7, AC8)', () => {
 });
 
 describe('parseOutput — unparsed output (BR6)', () => {
-  it.each(['', 'Error: something exploded\n    at main (x.js:1:1)\n', 'npm ERR! missing script: lint\n'])('BR6: %j → no failures, noTests false', (text) => {
-    expect(parseOutput(text, CWD)).toEqual({ failures: [], noTests: false });
+  // script-fixes plan: the unread error lines are part of the result
+  it.each([
+    ['', []],
+    ['Error: something exploded\n    at main (x.js:1:1)\n', ['Error: something exploded']],
+    ['npm ERR! missing script: lint\n', []],
+  ])('BR6: %j → no failures, noTests false', (text, unread) => {
+    expect(parseOutput(text, CWD)).toEqual({ failures: [], noTests: false, unread });
   });
 });
 
@@ -207,7 +212,7 @@ describe('newFailures — multiset diff (BR3, AC3, AC5)', () => {
   });
 });
 
-// spec 2026-11-30-mvp-cleanup BR7 / AC7 (plan P7): `formatFailure(f, max = 160)`.
+// MVP cleanup BR7 / AC7: `formatFailure(f, max = 160)`.
 describe('formatFailure — max length (mvp-cleanup BR7, AC7)', () => {
   const long: Failure = { file: 'src/a.ts', line: 3, code: 'TS2322', message: 'x'.repeat(400) };
 
@@ -215,7 +220,7 @@ describe('formatFailure — max length (mvp-cleanup BR7, AC7)', () => {
     expect(formatFailure(long).length).toBe(160);
   });
 
-  it('AC7 (plan P7): max 158 → at most 158 chars, so a 2-space indent keeps the line ≤ 160', () => {
+  it('AC7: max 158 → at most 158 chars, so a 2-space indent keeps the line ≤ 160', () => {
     const out = formatFailure(long, 158);
     expect(out.length).toBeLessThanOrEqual(158);
     expect(`  ${out}`.length).toBeLessThanOrEqual(160);
@@ -227,7 +232,7 @@ describe('formatFailure — max length (mvp-cleanup BR7, AC7)', () => {
   });
 });
 
-// spec 2026-11-30-mvp-cleanup BR9 / AC9 (plan P9): Vitest project labels `|name|` after FAIL.
+// MVP cleanup BR9 / AC9: Vitest project labels `|name|` after FAIL.
 describe('parseOutput — Vitest project labels (mvp-cleanup BR9, AC9)', () => {
   const plain = ' FAIL  src/a.test.ts > a > b\nAssertionError: x\n';
 

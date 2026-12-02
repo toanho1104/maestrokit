@@ -113,7 +113,7 @@ describe('maestrokit verify — F1, F3 (code-map BR8, AC7)', () => {
   });
 });
 
-describe('maestrokit verify --save-baseline (spec 2026-11-30-verify-baseline)', () => {
+describe('maestrokit verify --save-baseline (verify baseline)', () => {
   // Real tsc from this repo's node_modules on a temp project: proves the parser on live output, not only captured text.
   const TSC = JSON.stringify(path.join(REPO_ROOT, 'node_modules', 'typescript', 'bin', 'tsc'));
   const TSCONFIG = `${JSON.stringify({ compilerOptions: { strict: true, noEmit: true, target: 'ES2022', module: 'ESNext', moduleResolution: 'Bundler', skipLibCheck: true, types: [] }, include: ['src'] })}\n`;

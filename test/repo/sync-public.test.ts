@@ -3,7 +3,7 @@ import { pathToFileURL } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import { hasRepoFile, REPO_ROOT } from '../helpers/temp.js';
 
-// D250: scripts/sync-public.mjs copies the product part of the private repo to the public one.
+// scripts/sync-public.mjs copies the product part of the private repo to the public one.
 // The script is private-repo only, so this block is skipped in the public copy.
 const SCRIPT = 'scripts/sync-public.mjs';
 
@@ -13,7 +13,7 @@ const publicPaths = async (): Promise<string[]> => {
   return mod.PUBLIC_PATHS;
 };
 
-describe.skipIf(!hasRepoFile(SCRIPT))('sync-public PUBLIC_PATHS (D250)', () => {
+describe.skipIf(!hasRepoFile(SCRIPT))('sync-public PUBLIC_PATHS', () => {
   it('every public path exists in the repo', async () => {
     const missing = (await publicPaths()).filter((p) => !hasRepoFile(p.replace(/\/$/, '')));
     expect(missing).toEqual([]);

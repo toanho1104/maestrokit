@@ -2,7 +2,7 @@ import { JS_EXTENSIONS, type CodeReader, type ExportFact, type FileFacts, type I
 
 /**
  * Removes comments while keeping strings (a `//` inside quotes is not a comment). The inside of a template literal is
- * blanked, newlines kept, so text in it never looks like an import or export (spec mvp-cleanup BR2).
+ * blanked, newlines kept, so text in it never looks like an import or export.
  */
 function stripComments(text: string): string {
   return text.replace(/("(?:\\.|[^"\\\n])*"|'(?:\\.|[^'\\\n])*'|`(?:\\.|[^`\\])*`)|\/\*[\s\S]*?\*\/|\/\/[^\n]*/g, (m, str: string | undefined) => {
@@ -16,7 +16,7 @@ const CLOSE = new Set([')', ']', '}']);
 
 /**
  * Names declared by `export const|let|var` starting at `start`: the statement runs to `;` at depth 0, or to a depth-0
- * newline that does not follow `,` or `=`; declarators split on depth-0 commas (spec mvp-cleanup BR1, plan P2).
+ * newline that does not follow `,` or `=`; declarators split on depth-0 commas.
  */
 function declaredNames(text: string, start: number): string[] {
   const parts: string[] = [];
@@ -70,7 +70,7 @@ function namedList(list: string): { local: string; exported: string; type: boole
     });
 }
 
-/** Top-level imports and exports read with regular expressions — the fallback without `typescript` (BR1). */
+/** Top-level imports and exports read with regular expressions — the fallback without `typescript`. */
 export function createRegexReader(): CodeReader {
   return {
     id: 'regex',

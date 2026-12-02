@@ -7,7 +7,7 @@ import {
 } from '../helpers/content.js';
 import { makeTempDir, removeDir, REPO_ROOT, writeText } from '../helpers/temp.js';
 
-describe('loadCatalog on the repo content (P2)', () => {
+describe('loadCatalog on the repo content', () => {
   it('AC1: finds every commands/mk-*.md and agents/*/mk-*.md', async () => {
     const catalog = await loadCatalog(REPO_ROOT);
     expect(catalog.commands).toHaveLength((await sourceCommandFiles()).length);
@@ -60,10 +60,46 @@ describe('loadCatalog on a small content tree', () => {
     expect([...catalog.skillsByName.keys()].sort()).toEqual(['alpha', 'beta']);
   });
 
-  it('P2: a duplicate skill name → PACKAGE_CONTENT_INVALID', async () => {
+  it('a duplicate skill name → PACKAGE_CONTENT_INVALID', async () => {
     const content = await tree({ ...base, 'shared/alpha/SKILL.md': skill('alpha') });
     await expect(loadCatalog(content)).rejects.toSatisfy(
       (e: unknown) => e instanceof MaestroError && e.code === 'PACKAGE_CONTENT_INVALID',
     );
+  });
+});
+
+describe('loadCatalog rules (install rules BR4)', () => {
+  let root: string | undefined;
+  afterEach(async () => {
+    if (root !== undefined) await removeDir(root);
+    root = undefined;
+  });
+
+  it('AC4: repo content → rules are rules/mk-ask.md and rules/mk-rules.md, sorted', async () => {
+    const catalog = await loadCatalog(REPO_ROOT);
+    expect(catalog.rules.map((r) => r.rel)).toEqual(['rules/mk-ask.md', 'rules/mk-rules.md']);
+    for (const r of catalog.rules) expect(r.source).toBe(path.join(REPO_ROOT, ...r.rel.split('/')));
+  });
+
+  it('AC4: only top-level rules/*.md; other files and subfolders are ignored; a rule is not a skill', async () => {
+    root = await makeTempDir('mk-content-');
+    for (const [rel, text] of Object.entries({
+      'rules/zeta.md': '# z\n',
+      'rules/alpha.md': '---\npaths: ["x/**"]\n---\n# a\n',
+      'rules/notes.txt': 'not a rule\n',
+      'rules/sub/deep.md': '# deep\n',
+    })) {
+      await writeText(path.join(root, ...rel.split('/')), text);
+    }
+    const catalog = await loadCatalog(root);
+    expect(catalog.rules.map((r) => r.rel)).toEqual(['rules/alpha.md', 'rules/zeta.md']);
+    expect(catalog.processSkills).toEqual([]);
+    expect([...catalog.skillsByName.keys()]).toEqual([]);
+  });
+
+  it('AC4: no rules/ folder → no rules', async () => {
+    root = await makeTempDir('mk-content-');
+    await writeText(path.join(root, 'commands', 'mk-a.md'), '# a\n');
+    expect((await loadCatalog(root)).rules).toEqual([]);
   });
 });

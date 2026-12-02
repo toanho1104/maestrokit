@@ -9,7 +9,7 @@ import {
   initWith, makeContent, projectState, skillMd, uninstallIn, uninstallRejects, updateIn, updateRejects,
 } from '../helpers/update.js';
 
-// Spec 2026-12-01-update-uninstall BR9 / AC10: a failure in the middle of update or uninstall restores the
+// update / uninstall BR9 / AC10: a failure in the middle of update or uninstall restores the
 // previous state. TV-04: a write cannot be made to fail by real means (tests may run as root), so the first
 // fs write/move/delete that touches a path with the armed segment fails once. Everything else is real fs and git.
 const fault = vi.hoisted(() => ({ segment: null as string | null }));

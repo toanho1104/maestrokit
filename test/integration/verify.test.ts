@@ -107,7 +107,7 @@ describe('runVerify — fallbacks (BR2, AC3)', () => {
     const p = await project({ scripts: { typecheck: PASSING_SCRIPTS.typecheck!, test: PASSING_SCRIPTS.test! } });
     const r = await verify(p.dir);
     expect(r.ok).toBe(true);
-    // AC10 (spec 2026-11-30-verify-baseline) adds failures/preExisting/parsed; the old fields must stay.
+    // AC10 (verify baseline) adds failures/preExisting/parsed; the old fields must stay.
     expect(r.steps.find((s) => s.name === 'lint')).toMatchObject({ name: 'lint', command: null, status: 'skipped', exitCode: null, tail: [] });
     expect(await p.steps()).toEqual(['typecheck CI=true', 'test CI=true']);
   });
@@ -165,7 +165,7 @@ describe('runVerify — fallbacks (BR2, AC3)', () => {
   });
 });
 
-// spec 2026-11-30-code-map, BR8 (F1, F3)
+// code map, BR8 (F1, F3)
 describe('verify — F1: invalid package.json hint names verify (code-map BR8, AC7)', () => {
   it('AC7 F1: the INVALID_MANIFEST hint says "Fix package.json, then run maestrokit verify again."', async () => {
     const p = await project({ manifestText: '{ not json' });

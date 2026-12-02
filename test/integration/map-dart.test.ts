@@ -7,7 +7,7 @@ import { DART_FIXTURE_SOURCES, setupDartProject } from '../helpers/dart-project.
 import { DART_PROFILE_PATH, DART_PUBSPEC, INVALID_YAML_PUBSPEC } from '../helpers/pubspec.js';
 import { makeTempDir, readJson, removeDir, writeText } from '../helpers/temp.js';
 
-// spec 2026-12-01-dart-reader · AC4 (BR1, BR2), AC5 (BR6), AC7 (BR7) on fixtures/flutter-app.
+// Dart reader · AC4 (BR1, BR2), AC5 (BR6), AC7 (BR7) on fixtures/flutter-app.
 const cleanup: string[] = [];
 afterEach(async () => {
   for (const d of cleanup.splice(0)) await removeDir(d);
@@ -199,7 +199,7 @@ describe('findName in a Flutter app (BR6, AC5)', () => {
   });
 });
 
-// spec 2026-12-01-dart-plugin-basic AC8 (BR7): a pure Dart package with the Dart profile uses the Dart reader, bin/ included.
+// Dart package / Flutter plugin support AC8 (BR7): a pure Dart package with the Dart profile uses the Dart reader, bin/ included.
 describe('buildMap in a Dart package (BR7, AC8)', () => {
   async function dartPackage(): Promise<CodeProject> {
     const root = await makeTempDir('mk-dart-pkg-');

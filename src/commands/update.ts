@@ -1,6 +1,8 @@
 import { mkdir, readFile, rm, writeFile } from 'node:fs/promises';
 import path from 'node:path';
-import { planSettings } from '../core/claude-settings.js';
+import { recordAgents } from '../core/agents.js';
+import { AGENTS_MD, upsertAgentsBlock } from '../core/agents-md.js';
+import { planSettings, type SettingsPlan } from '../core/claude-settings.js';
 import { MaestroError } from '../core/errors.js';
 import { FileChanges } from '../core/file-changes.js';
 import { upsertExcludeBlock } from '../core/git-exclude.js';
@@ -56,21 +58,26 @@ async function diskSha(dir: string, rel: string): Promise<string | null> {
   }
 }
 
-/** Parent folders of `rel` inside `.claude/` and `.maestrokit/`, deepest first. */
+/** Folders init creates and update may remove when they are left empty. */
+export const MANAGED_DIRS = ['.claude', '.maestrokit', '.agents', '.codex'] as const;
+const managed = (folder: string): boolean => MANAGED_DIRS.some((d) => folder.startsWith(`${d}/`));
+
+/** Parent folders of `rel`, deepest first. */
 function folders(rel: string): string[] {
   const out: string[] = [];
   for (let dir = path.posix.dirname(rel); dir !== '.' && dir !== ''; dir = path.posix.dirname(dir)) out.push(dir);
   return out;
 }
 
-/** `maestrokit update [--force]`: moves an installed project to this package's files (spec update-uninstall BR2–BR5, BR9). */
+/** `maestrokit update [--force]`: moves an installed project to this package's files. */
 export async function runUpdate(o: UpdateOptions): Promise<UpdateSummary> {
   const dir = o.cwd;
   const now = o.now ?? (() => new Date());
   const record = await readInstallRecord(dir);
   if (o.signal.aborted) throw new MaestroError('INTERRUPTED', 'Interrupted — nothing was changed');
 
-  const set = await computeInstallSet(dir, o.contentRoot ?? o.pkg.root);
+  const agents = recordAgents(record.agents);
+  const set = await computeInstallSet(dir, o.contentRoot ?? o.pkg.root, agents);
   const recorded = new Map(record.files.map((f) => [f.path, f]));
   const target = new Map(set.files.map((f) => [f.path, f]));
 
@@ -96,7 +103,7 @@ export async function runUpdate(o: UpdateOptions): Promise<UpdateSummary> {
       continue;
     }
     if (onDisk !== null && onDisk !== file.sha256 && !o.force) {
-      conflicts.push(file.path); // not installed by maestrokit: never overwritten without --force (BR3)
+      conflicts.push(file.path); // not installed by maestrokit: never overwritten without --force
       continue;
     }
     if (onDisk !== file.sha256) added.push(file);
@@ -118,8 +125,18 @@ export async function runUpdate(o: UpdateOptions): Promise<UpdateSummary> {
   nextFiles.sort(byPath);
   kept.sort();
 
-  const settingsPlan = await planSettings(dir, set.allow);
-  const excludeEntries = excludeEntriesFor(set.project, set.items, settingsPlan.path);
+  const settingsPlan: SettingsPlan | null = agents.includes('claude') ? await planSettings(dir, set.allow) : null;
+
+  // Codex: rewrite the AGENTS.md block, keep the user's text around it
+  let agentsMdText: string | null = null; // new text to write, or null when unchanged
+  let agentsMd: InstallRecord['agentsMd'] = record.agentsMd;
+  if (set.agentsMdBody !== null) {
+    const current = await readFile(abs(dir, AGENTS_MD), 'utf8').catch(() => null);
+    const next = upsertAgentsBlock(current ?? '', set.agentsMdBody);
+    if (next !== current) agentsMdText = next;
+    agentsMd = { path: AGENTS_MD, created: record.agentsMd?.created ?? current === null };
+  }
+  const excludeEntries = excludeEntriesFor(set.project, set.items, settingsPlan?.path ?? null, agentsMd?.created === true ? [AGENTS_MD] : []);
   const sameStack = JSON.stringify(record.stack) === JSON.stringify(set.stack === null ? null : { id: set.stack.id, variant: set.stack.variant });
   const sameExclude = JSON.stringify(record.excludeEntries) === JSON.stringify(excludeEntries);
   const nothingToDo =
@@ -129,7 +146,8 @@ export async function runUpdate(o: UpdateOptions): Promise<UpdateSummary> {
     updated.length === 0 &&
     added.length === 0 &&
     removed.length === 0 &&
-    settingsPlan.kind !== 'write';
+    agentsMdText === null &&
+    settingsPlan?.kind !== 'write';
   const summary = {
     from: record.packageVersion,
     to: o.pkg.version,
@@ -147,13 +165,15 @@ export async function runUpdate(o: UpdateOptions): Promise<UpdateSummary> {
 
   const previous = record.settings ?? null;
   const settings: InstallRecord['settings'] =
-    settingsPlan.kind === 'skip'
-      ? (previous ?? null)
-      : {
-          path: settingsPlan.path,
-          created: previous?.created ?? (settingsPlan.kind === 'write' && settingsPlan.before === null),
-          added: [...new Set([...(previous?.added ?? []), ...(settingsPlan.kind === 'write' ? settingsPlan.added : [])])],
-        };
+    settingsPlan === null
+      ? record.settings
+      : settingsPlan.kind === 'skip'
+        ? (previous ?? null)
+        : {
+            path: settingsPlan.path,
+            created: previous?.created ?? (settingsPlan.kind === 'write' && settingsPlan.before === null),
+            added: [...new Set([...(previous?.added ?? []), ...(settingsPlan.kind === 'write' ? settingsPlan.added : [])])],
+          };
   const nextRecord: InstallRecord = {
     recordVersion: 1,
     packageVersion: o.pkg.version,
@@ -161,7 +181,9 @@ export async function runUpdate(o: UpdateOptions): Promise<UpdateSummary> {
     stack: summary.stack,
     files: nextFiles,
     excludeEntries,
-    settings,
+    ...(settings === undefined ? {} : { settings }),
+    agents,
+    ...(agentsMd === undefined ? {} : { agentsMd }),
   };
 
   const changes = new FileChanges(dir);
@@ -173,7 +195,8 @@ export async function runUpdate(o: UpdateOptions): Promise<UpdateSummary> {
   try {
     for (const file of [...updated, ...added]) {
       check();
-      await changes.write(file.path, file.source);
+      if (file.text !== undefined) await changes.writeText(file.path, file.text);
+      else if (file.source !== undefined) await changes.write(file.path, file.source);
     }
     for (const rel of removed) {
       check();
@@ -181,9 +204,10 @@ export async function runUpdate(o: UpdateOptions): Promise<UpdateSummary> {
     }
     const emptied = [...new Set(removed.flatMap(folders))].sort((a, b) => b.length - a.length);
     for (const folder of emptied) {
-      if (folder.startsWith('.claude/') || folder.startsWith('.maestrokit/')) await changes.removeDirIfEmpty(folder);
+      if (managed(folder)) await changes.removeDirIfEmpty(folder);
     }
-    if (settingsPlan.kind === 'write') await changes.writeText(settingsPlan.path, settingsPlan.text);
+    if (settingsPlan?.kind === 'write') await changes.writeText(settingsPlan.path, settingsPlan.text);
+    if (agentsMdText !== null) await changes.writeText(AGENTS_MD, agentsMdText);
     check();
     if (git !== null && excludeEntries !== null) {
       excludeBefore = await readFile(git.excludePath, 'utf8').catch(() => null);
@@ -217,7 +241,7 @@ export async function runUpdate(o: UpdateOptions): Promise<UpdateSummary> {
   ];
   if (kept.length > 0 || conflicts.length > 0) lines.push('Run maestrokit update --force to replace them.');
   for (const w of set.warnings) o.io.stderr.write(`${symbols.warning} ${w}\n`);
-  if (settingsPlan.kind === 'skip') o.io.stderr.write(`${symbols.warning} ${settingsPlan.warning}\n`);
+  if (settingsPlan?.kind === 'skip') o.io.stderr.write(`${symbols.warning} ${settingsPlan.warning}\n`);
   o.io.stdout.write(`${lines.join('\n')}\n`);
   return { ...summary, upToDate: false };
 }

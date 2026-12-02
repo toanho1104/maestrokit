@@ -4,7 +4,7 @@ import type { CodeProject } from './code-project.js';
 import { FLUTTER_PROFILE_PATH } from './pubspec.js';
 import { makeTempDir, REPO_ROOT, writeText } from './temp.js';
 
-/** fixtures/flutter-app/: a small Flutter app (package `my_app`) with a barrel (spec 2026-12-01-dart-reader). */
+/** fixtures/flutter-app/: a small Flutter app (package `my_app`) with a barrel (Dart reader). */
 export const DART_FIXTURE = path.join(REPO_ROOT, 'fixtures', 'flutter-app');
 
 /** Every `.dart` file under lib/ and test/ of fixtures/flutter-app (BR2), sorted. */

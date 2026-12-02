@@ -2,7 +2,7 @@ import { cp, mkdir, symlink } from 'node:fs/promises';
 import path from 'node:path';
 import { makeTempDir, REPO_ROOT, writeText } from './temp.js';
 
-/** fixtures/code/: a small Expo-style tree with the `@/` alias and a barrel (spec 2026-11-30-code-map). */
+/** fixtures/code/: a small Expo-style tree with the `@/` alias and a barrel (code map). */
 export const CODE_FIXTURE = path.join(REPO_ROOT, 'fixtures', 'code');
 
 /** Every source file of fixtures/code/ (BR2 default glob), sorted. */
@@ -50,7 +50,7 @@ export async function setupCodeProject(o: { typescript?: boolean } = {}): Promis
   return { root, dir, abs, write: (rel, text) => writeText(abs(rel), text) };
 }
 
-/** Shape of `<knowledge>/map/files.json` (plan P2), as far as the tests rely on it. */
+/** Shape of `<knowledge>/map/files.json`, as far as the tests rely on it. */
 export interface MapFile {
   version: number;
   reader?: string;

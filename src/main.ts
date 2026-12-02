@@ -1,5 +1,5 @@
 import { Command, CommanderError } from 'commander';
-import { runInit } from './commands/init.js';
+import { chooseAgents, runInit } from './commands/init.js';
 import { runUninstall } from './commands/uninstall.js';
 import { runUpdate } from './commands/update.js';
 import { checkStructureCommand } from './commands/check-structure.js';
@@ -7,6 +7,7 @@ import { mapCommand } from './commands/map.js';
 import { staleCommand } from './commands/stale.js';
 import { whereCommand } from './commands/where.js';
 import { verifyCommand } from './commands/verify.js';
+import { AGENT_FLAG_ERROR, parseAgentFlag, type AgentId } from './core/agents.js';
 import { MaestroError } from './core/errors.js';
 import { loadPackageInfo } from './core/package.js';
 import type { PackageInfo } from './core/package.js';
@@ -62,14 +63,25 @@ export async function main(argv: readonly string[], io: Io, signal: AbortSignal)
     const packageInfo = await loadPackageInfo(import.meta.url);
     bugsUrl = packageInfo.bugsUrl;
     const program = createProgram(io, packageInfo);
+    let exitCode = EXIT_OK;
     program
       .command('init')
       .description('install maestrokit into the current folder')
-      .action(async () => {
-        await runInit({ cwd: io.cwd, io, signal, pkg: packageInfo });
+      .option('--agent <name>', 'claude, codex (experimental) or both (default: ask in a terminal, else claude)')
+      .action(async (opts: { agent?: string }) => {
+        let agents: AgentId[] | null;
+        if (opts.agent === undefined) agents = await chooseAgents(io);
+        else {
+          agents = parseAgentFlag(opts.agent);
+          if (agents === null) {
+            io.stderr.write(`${symbols.error} ${AGENT_FLAG_ERROR}\nSee maestrokit --help\n`);
+            exitCode = EXIT_USAGE;
+            return;
+          }
+        }
+        await runInit({ cwd: io.cwd, io, signal, pkg: packageInfo, agents });
       });
-    let exitCode = EXIT_OK;
-    /** update / uninstall: Ctrl-C rolls back and exits 130 (spec update-uninstall BR9); other errors go to reportError. */
+    /** update / uninstall: Ctrl-C rolls back and exits 130; other errors go to reportError. */
     const interruptible = async (run: () => Promise<unknown>): Promise<number> => {
       try {
         await run();
@@ -107,18 +119,20 @@ export async function main(argv: readonly string[], io: Io, signal: AbortSignal)
     program
       .command('stale')
       .description('list knowledge notes whose source files changed, went missing or have new neighbours')
+      .argument('[modules...]', 'only these module notes (default: all)')
       .option('--knowledge <dir>', 'knowledge folder', '.maestrokit/knowledge')
       .option('--json', 'print one JSON object')
-      .action(async (opts: { knowledge: string; json?: boolean }) => {
-        exitCode = await staleCommand({ cwd: io.cwd, io, knowledge: opts.knowledge, json: opts.json === true });
+      .action(async (modules: string[], opts: { knowledge: string; json?: boolean }) => {
+        exitCode = await staleCommand({ cwd: io.cwd, io, knowledge: opts.knowledge, json: opts.json === true, modules });
       });
     program
       .command('map')
       .description('refresh the code map (exports and imports of every source file)')
       .option('--knowledge <dir>', 'knowledge folder', '.maestrokit/knowledge')
+      .option('--top <n>', 'also list the n most-imported files')
       .option('--json', 'print one JSON object')
-      .action(async (opts: { knowledge: string; json?: boolean }) => {
-        exitCode = await mapCommand({ cwd: io.cwd, io, knowledge: opts.knowledge, json: opts.json === true });
+      .action(async (opts: { knowledge: string; json?: boolean; top?: string }) => {
+        exitCode = await mapCommand({ cwd: io.cwd, io, knowledge: opts.knowledge, json: opts.json === true, ...(opts.top === undefined ? {} : { top: opts.top }) });
       });
     program
       .command('where')

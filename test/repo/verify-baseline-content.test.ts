@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest';
 import { frontmatterOf } from '../helpers/content.js';
 import { REPO_ROOT } from '../helpers/temp.js';
 
-// spec 2026-11-30-verify-baseline, BR10 / AC12: product docs use the verify baseline.
+// verify baseline, BR10 / AC12: product docs use the verify baseline.
 const read = async (rel: string): Promise<string> => (await readFile(path.join(REPO_ROOT, ...rel.split('/')), 'utf8')).replace(/\r\n/g, '\n');
 
 /** Text of the `## <title…>` section up to the next `## ` heading. */
@@ -38,7 +38,7 @@ describe('product docs mention the verify baseline (BR10, AC12)', () => {
     const text = await read(rel);
     expect(text).toMatch(/baseline/i);
     expect(text).toMatch(/pre-existing/i);
-    // >= not ===: later flows bump skills again (D207); same as TEST-DISPUTE D1 of spec 2026-12-01-flutter-content
+    // >= not ===: later flows bump skills again (versions are bumped on every content change)
     const parts = (x: string | undefined): number[] => (x ?? '').split('.').map(Number);
     const [a, b] = [parts(version(text)), parts(v)];
     expect(a).toHaveLength(3);

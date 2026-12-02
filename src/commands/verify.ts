@@ -1,11 +1,12 @@
-import { BASELINE_FILE, writeBaseline } from '../core/verify-baseline.js';
+import { cleanHead } from '../core/git-state.js';
+import { BASELINE_FILE, baselineCount, readBaseline, writeBaseline } from '../core/verify-baseline.js';
 import { formatFailure } from '../core/verify-parse.js';
 import { runVerify, type VerifyStep } from '../core/verify.js';
 import type { Io } from '../lib/output.js';
 
-/** Parsed failures shown per step before `… N more` (BR8). */
+/** Parsed failures shown per step before `… N more`. */
 const MAX_FAILURES = 10;
-/** A printed failure line, indent included (spec mvp-cleanup BR7). */
+/** A printed failure line, indent included. */
 const LINE_MAX = 160;
 
 function stepLines(s: VerifyStep): string[] {
@@ -24,17 +25,27 @@ function stepLines(s: VerifyStep): string[] {
 
 /**
  * `maestrokit verify [--save-baseline] [--json]`: exit 0 when no step has a new failure, 1 otherwise, 130 after Ctrl-C.
- * `--save-baseline` records the current failures and exits 0 (BR1).
+ * `--save-baseline` records the current failures and exits 0; it reuses the saved baseline, running nothing,
+ * when it was saved on this commit with a clean tree and the tree is still clean.
  */
 export async function verifyCommand(o: { cwd: string; io: Io; signal: AbortSignal; json: boolean; saveBaseline?: boolean }): Promise<number> {
   const save = o.saveBaseline === true;
+  const head = save ? await cleanHead(o.cwd) : null;
+  if (save && head !== null) {
+    const { baseline } = await readBaseline(o.cwd);
+    if (baseline?.commit === head) {
+      const failures = baselineCount(baseline);
+      o.io.stdout.write(o.json ? `${JSON.stringify({ reused: true, failures })}\n` : `Baseline reused: ${String(failures)} failures (same commit, no changes)\n`);
+      return 0;
+    }
+  }
   const report = await runVerify({ cwd: o.cwd, signal: o.signal, useBaseline: !save });
   if (report.warning !== null) o.io.stderr.write(`! ${report.warning}\n`);
   if (report.interrupted) {
     if (o.json) o.io.stdout.write(`${JSON.stringify(report)}\n`);
     return 130;
   }
-  const saved = save ? await writeBaseline(o.cwd, report) : null;
+  const saved = save ? await writeBaseline(o.cwd, report, head) : null;
   if (o.json) {
     o.io.stdout.write(`${JSON.stringify(report)}\n`);
   } else {

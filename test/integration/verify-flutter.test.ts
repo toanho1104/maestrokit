@@ -11,8 +11,8 @@ import { INVALID_YAML_PUBSPEC } from '../helpers/pubspec.js';
 import { exists, removeDir } from '../helpers/temp.js';
 import { PASSING_SCRIPTS, pathWith, setupVerifyProject } from '../helpers/verify-project.js';
 
-// spec 2026-12-01-flutter-verify. A Flutter app installed by init: no package.json, `.maestrokit/stack.yaml` = the shipped
-// Flutter profile, and a fake `flutter` first on PATH that prints recorded output (no Flutter SDK in CI; P14 checks the real one).
+// Flutter verify. A Flutter app installed by init: no package.json, `.maestrokit/stack.yaml` = the shipped
+// Flutter profile, and a fake `flutter` first on PATH that prints recorded output (no Flutter SDK in CI; a manual run checks the real one).
 const cleanup: string[] = [];
 let savedPath: string | undefined;
 beforeEach(() => {
@@ -190,7 +190,7 @@ describe('verify in a Flutter app — pubspec is never read (BR7, AC7)', () => {
   });
 });
 
-describe('verify in a Flutter app — profile key read from stack.yaml (P3)', () => {
+describe('verify in a Flutter app — profile key read from stack.yaml', () => {
   it('BR2: without `typecheck_covered_by` in stack.yaml the old `– typecheck skipped` stays', async () => {
     const p = await flutterApp();
     const file = path.join(p.dir, '.maestrokit', 'stack.yaml');

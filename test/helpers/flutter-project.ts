@@ -4,7 +4,7 @@ import { FLUTTER_APP_PUBSPEC, FLUTTER_PROFILE_PATH, MAIN_DART } from './pubspec.
 import { makeTempDir, REPO_ROOT } from './temp.js';
 
 /**
- * Temp Flutter apps for `verify` (spec 2026-12-01-flutter-verify). No src/ imports.
+ * Temp Flutter apps for `verify` (Flutter verify). No src/ imports.
  *
  * Layout: `<root>/project` (pubspec.yaml, lib/main.dart, `.maestrokit/stack.yaml` = the shipped Flutter profile, no package.json),
  * `<root>/bin` (a fake `flutter` for sh and cmd.exe — put it first on PATH), `<root>/out` (what the fake prints).

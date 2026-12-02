@@ -115,7 +115,7 @@ describe('resolveImport — .js specifiers name TypeScript files (BR3)', () => {
   });
 });
 
-// spec 2026-11-30-mvp-cleanup BR3 / AC3: the `paths` pattern with the longest prefix before `*` wins, as in TypeScript.
+// MVP cleanup BR3 / AC3: the `paths` pattern with the longest prefix before `*` wins, as in TypeScript.
 describe('resolveImport — paths pattern order (mvp-cleanup BR3, AC3)', () => {
   let orderRoot = '';
   let orderDir = '';
@@ -162,7 +162,7 @@ describe('resolveImport — paths pattern order (mvp-cleanup BR3, AC3)', () => {
   });
 });
 
-// spec 2026-11-30-mvp-cleanup BR4 / AC4: extension swaps (.js → .ts/.tsx, .jsx → .tsx, .mjs → .mts, .cjs → .cts).
+// MVP cleanup BR4 / AC4: extension swaps (.js → .ts/.tsx, .jsx → .tsx, .mjs → .mts, .cjs → .cts).
 describe('resolveImport — extension swaps (mvp-cleanup BR4, AC4)', () => {
   let swapRoot = '';
   let swapDir = '';
@@ -194,11 +194,11 @@ describe('resolveImport — extension swaps (mvp-cleanup BR4, AC4)', () => {
     expect(resolveImport('src/lib/a.ts', './common.cjs', ctx())).toBe('src/lib/common.cts');
   });
 
-  it('BR4 (plan P4): .js tries .ts before .tsx', () => {
+  it('BR4: .js tries .ts before .tsx', () => {
     expect(resolveImport('src/lib/a.ts', './both.js', ctx())).toBe('src/lib/both.ts');
   });
 
-  it('BR4 (plan P4): the file as written is tried first (./real.js → real.js, not real.tsx)', () => {
+  it('BR4: the file as written is tried first (./real.js → real.js, not real.tsx)', () => {
     expect(resolveImport('src/lib/a.ts', './real.js', ctx())).toBe('src/lib/real.js');
   });
 

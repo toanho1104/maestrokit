@@ -101,6 +101,17 @@ export async function sourceCommandFiles(): Promise<string[]> {
     .sort();
 }
 
+/** rules/*.md, repo-relative POSIX, sorted ([] when the folder is missing). */
+export async function sourceRuleFiles(): Promise<string[]> {
+  let names: string[];
+  try {
+    names = await readdir(path.join(REPO_ROOT, 'rules'));
+  } catch {
+    return [];
+  }
+  return names.filter((f) => f.endsWith('.md')).map((f) => `rules/${f}`).sort();
+}
+
 /** Absolute path of the one stack profile in the repo. */
 export const RN_PROFILE_PATH = path.join(REPO_ROOT, 'tech', 'frameworks', 'react-native', 'stack.yaml');
 
@@ -114,7 +125,7 @@ interface RawProfile {
   variants: Record<string, RawVariant>;
 }
 
-/** Stack skill names for a variant, read from stack.yaml (plan P3): core + variant extra + variant task skills. */
+/** Stack skill names for a variant, read from stack.yaml: core + variant extra + variant task skills. */
 export async function stackSkillNames(variant: string): Promise<string[]> {
   const profile = parse(await readFile(RN_PROFILE_PATH, 'utf8')) as RawProfile;
   const v = profile.variants[variant];
@@ -130,7 +141,7 @@ export async function processSkillNames(): Promise<string[]> {
     .sort();
 }
 
-/** Library skill names (tech/libraries/<ecosystem>/<name>/), never installed (D226). */
+/** Library skill names (tech/libraries/<ecosystem>/<name>/), never installed (only named for reference). */
 export async function librarySkillNames(): Promise<string[]> {
   return (await sourceSkills()).filter((s) => s.dir.startsWith('tech/libraries/')).map((s) => s.name).sort();
 }
@@ -143,6 +154,8 @@ export interface ExpectedInstall {
   readonly agents: readonly string[];
   /** skill names under `.claude/skills/` */
   readonly skills: readonly string[];
+  /** `.claude/rules/*.md` */
+  readonly rules: readonly string[];
 }
 
 export async function expectedInstall(variant: string | null): Promise<ExpectedInstall> {
@@ -150,5 +163,41 @@ export async function expectedInstall(variant: string | null): Promise<ExpectedI
   const agents = (await sourceRoleFiles()).map((f) => `.claude/agents/${path.posix.basename(f)}`).sort();
   const stack = variant === null ? [] : await stackSkillNames(variant);
   const skills = [...new Set([...(await processSkillNames()), ...stack])].sort();
-  return { commands, agents, skills };
+  const rules = (await sourceRuleFiles()).map((f) => `.claude/rules/${path.posix.basename(f)}`).sort();
+  return { commands, agents, skills, rules };
+}
+
+/**
+ * Text of mk-plan's first-flow structure item: the `## Structure item` section of mk-plan (when it still has one)
+ * plus `references/structure-first.md` (when it exists), so checks hold before and after the item moved there.
+ */
+export async function planStructureItem(): Promise<string> {
+  const read = async (rel: string): Promise<string | null> => {
+    try {
+      return (await readFile(path.join(REPO_ROOT, ...rel.split('/')), 'utf8')).replace(/\r\n/g, '\n');
+    } catch {
+      return null;
+    }
+  };
+  const plan = (await read('shared/mk-plan/SKILL.md')) ?? '';
+  const lines = plan.split('\n');
+  const start = lines.findIndex((l) => l.startsWith('## Structure item'));
+  const end = start === -1 ? -1 : lines.findIndex((l, i) => i > start && l.startsWith('## '));
+  const fromPlan = start === -1 ? '' : lines.slice(start, end === -1 ? undefined : end).join('\n');
+  const reference = (await read('shared/mk-plan/references/structure-first.md')) ?? '';
+  return `${fromPlan}\n${reference}`;
+}
+
+/** Common choices table text of a core stack skill dir: `references/common-choices.md`, else the skill's `## Common choices`. */
+export async function commonChoices(skillDir: string): Promise<string> {
+  try {
+    return (await readFile(path.join(REPO_ROOT, ...skillDir.split('/'), 'references', 'common-choices.md'), 'utf8')).replace(/\r\n/g, '\n');
+  } catch {
+    const text = (await readFile(path.join(REPO_ROOT, ...skillDir.split('/'), 'SKILL.md'), 'utf8')).replace(/\r\n/g, '\n');
+    const lines = text.split('\n');
+    const start = lines.findIndex((l) => l.startsWith('## Common choices'));
+    if (start === -1) throw new Error(`${skillDir}: no references/common-choices.md and no "## Common choices" section`);
+    const end = lines.findIndex((l, i) => i > start && l.startsWith('## '));
+    return lines.slice(start, end === -1 ? undefined : end).join('\n');
+  }
 }

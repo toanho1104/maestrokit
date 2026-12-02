@@ -11,7 +11,7 @@ import { setupProject, type ProjectSetup, type SetupOptions } from '../helpers/s
 import { ANSI_ESCAPE, runCli } from '../helpers/run-cli.js';
 import { exists, listTree, makeTempDir, removeDir, snapshotTree, type FixtureName } from '../helpers/temp.js';
 
-const DONE_LINE = 'Done. Type `/mk-feat <description>` to start.'; // D236
+const DONE_LINE = 'Done. Type `/mk-feat <description>` to start.'; // last line of a successful init
 const NO_GIT_WARNING = 'not a git repository — files are not hidden from git';
 
 const cleanup: string[] = [];
@@ -23,7 +23,7 @@ async function project(fixture: FixtureName, options?: SetupOptions): Promise<Pr
   cleanup.push(s.root);
   return s;
 }
-/** Isolated HOME so a write to ~/.claude would be visible (BR1, D213). */
+/** Isolated HOME so a write to ~/.claude would be visible (BR1). */
 async function home(): Promise<Record<string, string>> {
   const dir = await makeTempDir('mk-home-');
   cleanup.push(dir);
@@ -37,7 +37,7 @@ const lastLine = (text: string): string => text.replace(/\r\n/g, '\n').trimEnd()
 const noGit = (rel: string): boolean => rel.split('/').includes('.git');
 
 describe('maestrokit init — success (CLI)', () => {
-  it('AC1/AC12: bare RN repo → exit 0, stdout names stack + variant and counts, ends with the D236 line (AC6/AC7 init-polish)', async () => {
+  it('AC1/AC12: bare RN repo → exit 0, stdout names stack + variant and counts, ends with the DONE_LINE (AC6/AC7 init-polish)', async () => {
     const s = await project('bare');
     const e = await env(s);
     const r = await runCli(['init'], { cwd: s.projectDir, env: e });
@@ -47,7 +47,7 @@ describe('maestrokit init — success (CLI)', () => {
     const expected = await expectedInstall('bare');
     const word = (n: number, w: string): string => `${n} ${w}${n === 1 ? '' : 's'}`; // AC6 (BR5): singular for 1
     expect(r.stdout).toContain(
-      `${word(expected.commands.length, 'command')} · ${word(expected.agents.length, 'agent')} · ${word(expected.skills.length, 'skill')}`,
+      `${word(expected.commands.length, 'command')} · ${word(expected.agents.length, 'agent')} · ${word(expected.skills.length, 'skill')} · ${word(expected.rules.length, 'rule')}`,
     );
     expect(lastLine(r.stdout)).toBe(DONE_LINE);
     expect(await listTree(e.HOME ?? '')).toEqual([]);
@@ -137,7 +137,7 @@ describe('maestrokit init — refusals (CLI)', () => {
     expect(await snapshotTree(s.root, { skip: noGit })).toEqual(before);
   });
 
-  it('P7: invalid package.json → exit 1, says it is not valid JSON', async () => {
+  it('invalid package.json → exit 1, says it is not valid JSON', async () => {
     const s = await project('bare', { files: { 'package.json': '{ nope' }, commit: false });
     const r = await runCli(['init'], { cwd: s.projectDir, env: await env(s) });
     expect(r.exitCode).toBe(1);
@@ -164,7 +164,7 @@ describe('maestrokit init — usage (CLI, AC13)', () => {
   });
 });
 
-// spec 2026-12-01-flutter-init — CLI behavior (stdout summary, stderr warnings, exit codes)
+// Flutter init — CLI behavior (stdout summary, stderr warnings, exit codes)
 describe('maestrokit init — Flutter (CLI)', () => {
   const flutterProject = (pubspec: string): Promise<ProjectSetup> =>
     project('no-manifest', { files: { 'pubspec.yaml': pubspec, 'lib/main.dart': MAIN_DART } });
@@ -181,7 +181,7 @@ describe('maestrokit init — Flutter (CLI)', () => {
     expect(await gitStatus(s.repoDir)).toEqual([]);
   });
 
-  // Changed in spec 2026-12-01-dart-plugin-basic (BR1–BR4): pure Dart and plugins now get a stack, a label and a new warning.
+  // Changed in Dart package / Flutter plugin support (BR1–BR4): pure Dart and plugins now get a stack, a label and a new warning.
   it.each([
     ['AC3: pure Dart pubspec', DART_PUBSPEC, 'Stack: Dart (package)', PUBSPEC_WARNINGS.dart, DART_STACK_SKILLS],
     ['AC3: empty pubspec', '', 'Stack: Dart (package)', PUBSPEC_WARNINGS.dart, DART_STACK_SKILLS],
@@ -229,7 +229,7 @@ describe('maestrokit init — Flutter (CLI)', () => {
   });
 });
 
-// spec 2026-12-01-init-allowlist — CLI behavior of the settings merge (AC4, AC8)
+// init allowlist — CLI behavior of the settings merge (AC4, AC8)
 describe('maestrokit init — command rules (CLI)', () => {
   const INVALID_WARNING = '.claude/settings.local.json is not valid — no command rules added';
 

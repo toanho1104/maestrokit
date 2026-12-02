@@ -1,18 +1,22 @@
 import { z } from 'zod';
 
-/** `.maestrokit/verify-baseline.json`: the failures that existed before a flow changed code (spec 2026-11-30-verify-baseline). */
+/** `.maestrokit/verify-baseline.json`: the failures that existed before a flow changed code. */
 export const BaselineStepSchema = z.strictObject({
   failed: z.boolean(),
-  /** false when the step failed but its output matched no known format (BR6) */
+  /** false when the step failed but its output matched no known format */
   parsed: z.boolean(),
-  /** `failureKey` of every failure; repeated keys mean repeated failures (BR3) */
+  /** `failureKey` of every failure; repeated keys mean repeated failures */
   keys: z.array(z.string()),
-  /** exit code of the step when saved; absent in files from before spec mvp-cleanup (BR8) */
+  /** exit code of the step when saved; absent in older baseline files */
   exitCode: z.number().int().nullable().optional(),
+  /** normalized error lines no parser rule read; absent in older baseline files (then not compared) */
+  unread: z.array(z.string()).optional(),
 });
 
 export const BaselineSchema = z.strictObject({
   version: z.literal(1),
+  /** HEAD sha when saved on a clean tree, else null; absent in older baseline files */
+  commit: z.string().nullable().optional(),
   steps: z.strictObject({
     typecheck: BaselineStepSchema.optional(),
     lint: BaselineStepSchema.optional(),

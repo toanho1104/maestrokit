@@ -5,7 +5,7 @@ import { MIN_NODE, nodeVersionError } from '../../src/core/node-guard.js';
 import { REPO_ROOT } from '../helpers/temp.js';
 
 describe('node-guard', () => {
-  it('TC-G1: the floor is Node 22.12 (D210)', () => {
+  it('TC-G1: the floor is Node 22.12', () => {
     expect(MIN_NODE).toEqual({ major: 22, minor: 12 });
   });
 

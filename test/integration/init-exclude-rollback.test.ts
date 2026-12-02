@@ -38,7 +38,7 @@ async function project(): Promise<ProjectSetup> {
 }
 const noGit = (rel: string): boolean => rel.split('/').includes('.git');
 
-describe('init rollback of the exclude folder (BR2, P2)', () => {
+describe('init rollback of the exclude folder (BR2)', () => {
   it('AC3: repo without .git/info/, the exclude write fails → .git/info/ does not exist afterwards', async () => {
     const s = await project();
     const info = path.join(s.repoDir, '.git', 'info');
@@ -69,7 +69,7 @@ describe('init rollback of the exclude folder (BR2, P2)', () => {
   });
 });
 
-// spec 2026-12-01-flutter-init (BR3): the same rollback for a Flutter project.
+// Flutter init (BR3): the same rollback for a Flutter project.
 describe('init rollback in a Flutter project (BR3)', () => {
   it('AC9: the exclude write fails after the Flutter files were placed → no new file left, exclude restored; re-run installs Flutter', async () => {
     const s = await setupProject('no-manifest', { files: { 'pubspec.yaml': FLUTTER_APP_PUBSPEC } });

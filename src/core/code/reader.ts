@@ -26,12 +26,12 @@ export interface FileFacts {
   readonly imports: ImportFact[];
 }
 
-/** A language reader (plan P1): new languages add a reader, nothing else changes. */
+/** A language reader: new languages add a reader, nothing else changes. */
 export interface CodeReader {
   readonly id: string;
   readonly extensions: readonly string[];
   read(file: string, text: string): FileFacts;
-  /** globs used when the stack profile names none (spec dart-reader P3) */
+  /** globs used when the stack profile names none */
   readonly defaultGlobs?: readonly string[];
 }
 
@@ -53,7 +53,7 @@ async function findProjectTypescript(projectDir: string): Promise<string | null>
 
 const present = (p: string): Promise<boolean> => access(p).then(() => true, () => false);
 
-/** Dart project: stack.yaml `language: dart`; without a stack.yaml, a pubspec.yaml and no package.json (spec dart-reader BR1). */
+/** Dart project: stack.yaml `language: dart`; without a stack.yaml, a pubspec.yaml and no package.json. */
 async function isDartProject(projectDir: string): Promise<boolean> {
   let stackText: string | null = null;
   try {
@@ -71,7 +71,7 @@ async function isDartProject(projectDir: string): Promise<boolean> {
   return (await present(path.join(projectDir, 'pubspec.yaml'))) && !(await present(path.join(projectDir, 'package.json')));
 }
 
-/** Dart projects → the Dart reader; else the project's own `typescript` when it has one, else the regex reader (BR1). */
+/** Dart projects → the Dart reader; else the project's own `typescript` when it has one, else the regex reader. */
 export async function loadReader(projectDir: string): Promise<CodeReader> {
   if (await isDartProject(projectDir)) return createDartReader();
   const pkg = await findProjectTypescript(projectDir);

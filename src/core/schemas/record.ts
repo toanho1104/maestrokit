@@ -1,6 +1,6 @@
 import { z } from 'zod';
 
-/** `.maestrokit/install.json`: written by init; the only file with a timestamp (BR5, BR11). */
+/** `.maestrokit/install.json`: written by init; the only file with a timestamp. */
 export const InstallRecordSchema = z.strictObject({
   recordVersion: z.literal(1),
   packageVersion: z.string(),
@@ -10,11 +10,15 @@ export const InstallRecordSchema = z.strictObject({
   files: z.array(z.strictObject({ path: z.string(), sha256: z.string().regex(/^[0-9a-f]{64}$/) })),
   /** The lines inside the exclude block; null without git. */
   excludeEntries: z.array(z.string()).nullable(),
-  /** Command rules init added to `.claude/settings.local.json`; null when the file was invalid (spec init-allowlist BR5). */
+  /** Command rules init added to `.claude/settings.local.json`; null when the file was invalid. */
   settings: z
     .strictObject({ path: z.string(), created: z.boolean(), added: z.array(z.string()) })
     .nullable()
     .optional(),
+  /** Agents installed for; missing (records from before Codex support) = Claude Code only. */
+  agents: z.array(z.enum(['claude', 'codex'])).optional(),
+  /** The AGENTS.md that holds the maestrokit block (Codex); `created` when init made the file. */
+  agentsMd: z.strictObject({ path: z.string(), created: z.boolean() }).nullable().optional(),
 });
 
 export type InstallRecord = z.infer<typeof InstallRecordSchema>;

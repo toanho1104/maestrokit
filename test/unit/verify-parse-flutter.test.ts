@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest';
 import { parseOutput, type Failure } from '../../src/core/verify-parse.js';
 import { REPO_ROOT } from '../helpers/temp.js';
 
-// spec 2026-12-01-flutter-verify — parsers for `flutter analyze` (BR3) and `flutter test` (BR4, BR5).
+// Flutter verify — parsers for `flutter analyze` (BR3) and `flutter test` (BR4, BR5).
 // Recorded output in fixtures/verify-output/flutter-*.txt; `<CWD>/x/y` → absolute native path under CWD.
 const CWD = path.resolve(path.sep, 'home', 'dev', 'my_app');
 async function recorded(name: string): Promise<string> {

@@ -9,7 +9,7 @@ import type { VerifyReport } from '../../src/core/verify.js';
 import { setupCodeProject } from '../helpers/code-project.js';
 import { makeTempDir, removeDir } from '../helpers/temp.js';
 
-// spec 2026-11-30-mvp-cleanup BR5 / AC5 (plan P5). `rename` is the only thing mocked: it passes through to the real
+// MVP cleanup BR5 / AC5. `rename` is the only thing mocked: it passes through to the real
 // one and records its calls, and fails on demand — a failing rename cannot be produced with a real temp dir when
 // tests run as root (TV-04: mock only what you cannot run).
 const fsSpy = vi.hoisted(() => ({ failRename: false, renames: [] as [string, string][] }));
@@ -39,7 +39,7 @@ async function tempDir(): Promise<string> {
 }
 const tmpFiles = async (dir: string): Promise<string[]> => (await readdir(dir)).filter((f) => f.endsWith('.tmp'));
 
-describe('writeFileAtomic (BR5, plan P5)', () => {
+describe('writeFileAtomic (BR5)', () => {
   it('AC5: writes the text, creating missing folders, and leaves no *.tmp', async () => {
     const dir = await tempDir();
     const target = path.join(dir, 'a', 'b', 'files.json');
@@ -48,7 +48,7 @@ describe('writeFileAtomic (BR5, plan P5)', () => {
     expect(await tmpFiles(path.dirname(target))).toEqual([]);
   });
 
-  it('AC5 (plan P5): writes a temp file in the same folder, then renames it onto the target', async () => {
+  it('AC5: writes a temp file in the same folder, then renames it onto the target', async () => {
     const dir = await tempDir();
     const target = path.join(dir, 'files.json');
     await writeFileAtomic(target, 'new\n');
@@ -77,7 +77,7 @@ describe('writeFileAtomic (BR5, plan P5)', () => {
     expect(await tmpFiles(dir)).toEqual([]);
   });
 
-  it('plan P5: a real rename failure (target is a non-empty folder) throws and removes the temp file', async () => {
+  it('a real rename failure (target is a non-empty folder) throws and removes the temp file', async () => {
     const dir = await tempDir();
     const target = path.join(dir, 'files.json');
     await mkdir(target);
@@ -126,9 +126,9 @@ describe('buildMap writes files.json atomically (BR5, AC5)', () => {
   });
 });
 
-describe('writeBaseline uses the atomic write (plan P5)', () => {
+describe('writeBaseline uses the atomic write', () => {
   const report: VerifyReport = {
-    steps: [{ name: 'typecheck', command: 'tsc', status: 'fail', exitCode: 2, tail: [], failures: [{ file: 'src/a.ts', line: 1, code: 'TS1', message: 'm' }], preExisting: 0, parsed: true }],
+    steps: [{ name: 'typecheck', command: 'tsc', status: 'fail', exitCode: 2, tail: [], failures: [{ file: 'src/a.ts', line: 1, code: 'TS1', message: 'm' }], preExisting: 0, parsed: true, unread: [] }],
     ok: false,
     interrupted: false,
     baseline: false,
@@ -141,7 +141,7 @@ describe('writeBaseline uses the atomic write (plan P5)', () => {
     await mkdir(path.dirname(file), { recursive: true });
     await writeFile(file, 'old\n');
     fsSpy.failRename = true;
-    await expect(writeBaseline(dir, report)).rejects.toMatchObject({ code: 'WRITE_FAILED' });
+    await expect(writeBaseline(dir, report, null)).rejects.toMatchObject({ code: 'WRITE_FAILED' });
     expect(await readFile(file, 'utf8')).toBe('old\n');
     expect(await tmpFiles(path.dirname(file))).toEqual([]);
   });

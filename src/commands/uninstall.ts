@@ -1,6 +1,7 @@
 import { readFile, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { confirm, isCancel } from '@clack/prompts';
+import { removeAgentsBlock } from '../core/agents-md.js';
 import { planSettingsRemoval } from '../core/claude-settings.js';
 import { MaestroError } from '../core/errors.js';
 import { FileChanges } from '../core/file-changes.js';
@@ -22,13 +23,17 @@ export interface UninstallOptions {
 export interface UninstallSummary {
   /** recorded files that were removed */
   readonly files: number;
-  /** removed files the user had changed (listed, D244: removed anyway) */
+  /** removed files the user had changed (listed, and removed anyway) */
   readonly modified: string[];
   readonly rulesRemoved: number;
   readonly excludeRemoved: boolean;
 }
 
 export const CONFIRM_QUESTION = 'Remove maestrokit and .maestrokit/ (knowledge tree, specs)?';
+
+/** Top folders init creates for the agents; removed only when left empty. */
+const AGENT_DIRS = ['.claude', '.agents', '.codex'];
+const inAgentDir = (folder: string): boolean => AGENT_DIRS.some((d) => folder === d || folder.startsWith(`${d}/`));
 
 /** Parent folders of `rel`, deepest first. */
 function folders(rel: string): string[] {
@@ -50,7 +55,7 @@ async function confirmed(o: UninstallOptions): Promise<void> {
   }
 }
 
-/** `maestrokit uninstall [--yes]`: removes everything init installed (spec update-uninstall BR6–BR9, D244). */
+/** `maestrokit uninstall [--yes]`: removes everything init installed. */
 export async function runUninstall(o: UninstallOptions): Promise<UninstallSummary> {
   const dir = o.cwd;
   const record = await readInstallRecord(dir);
@@ -72,6 +77,17 @@ export async function runUninstall(o: UninstallOptions): Promise<UninstallSummar
   }
   const settingsPlan = await planSettingsRemoval(dir, record.settings);
   const rulesRemoved = settingsPlan.kind === 'none' ? 0 : (record.settings?.added.length ?? 0);
+  // Codex: take the block out of AGENTS.md; a file init created and left blank goes
+  let agentsMdPlan: { readonly kind: 'none' } | { readonly kind: 'write'; readonly text: string } | { readonly kind: 'delete' } = { kind: 'none' };
+  const agentsMd = record.agentsMd ?? null;
+  if (agentsMd !== null) {
+    const current = await readFile(abs(dir, agentsMd.path), 'utf8').catch(() => null);
+    if (current !== null) {
+      const next = removeAgentsBlock(current);
+      if (agentsMd.created && next.trim() === '') agentsMdPlan = { kind: 'delete' };
+      else if (next !== current) agentsMdPlan = { kind: 'write', text: next };
+    }
+  }
   const project = await readProject(dir);
   const git = project.git;
 
@@ -87,10 +103,12 @@ export async function runUninstall(o: UninstallOptions): Promise<UninstallSummar
     }
     if (settingsPlan.kind === 'write') await changes.writeText(record.settings?.path ?? '', settingsPlan.text);
     if (settingsPlan.kind === 'delete' && record.settings) await changes.remove(record.settings.path);
+    if (agentsMd !== null && agentsMdPlan.kind === 'write') await changes.writeText(agentsMd.path, agentsMdPlan.text);
+    if (agentsMd !== null && agentsMdPlan.kind === 'delete') await changes.remove(agentsMd.path);
     const touched = [...present, ...(settingsPlan.kind === 'delete' && record.settings ? [record.settings.path] : [])];
     const emptied = [...new Set(touched.flatMap(folders))].sort((a, b) => b.length - a.length);
     for (const folder of emptied) {
-      if (folder === '.claude' || folder.startsWith('.claude/')) await changes.removeDirIfEmpty(folder);
+      if (inAgentDir(folder)) await changes.removeDirIfEmpty(folder);
     }
     check();
     await changes.removeDir(MAESTROKIT_DIR);

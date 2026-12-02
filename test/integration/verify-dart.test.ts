@@ -6,7 +6,7 @@ import { createTestIo } from '../helpers/io.js';
 import { removeDir } from '../helpers/temp.js';
 import { pathWith } from '../helpers/verify-project.js';
 
-// spec 2026-12-01-dart-plugin-basic AC7 (BR3, BR5, BR6). A pure Dart package installed by init: no package.json,
+// Dart package / Flutter plugin support AC7 (BR3, BR5, BR6). A pure Dart package installed by init: no package.json,
 // `.maestrokit/stack.yaml` = the shipped Dart profile, and a fake `dart` first on PATH that prints real Dart 3.14 output.
 const cleanup: string[] = [];
 let savedPath: string | undefined;

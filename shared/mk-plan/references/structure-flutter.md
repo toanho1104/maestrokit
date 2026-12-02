@@ -1,6 +1,6 @@
 # structure.md template — Flutter app
 
-Use for an empty Flutter app, or as the tool standard for new code (D231). A light feature-first layout inspired by the UI layer / data layer split of the Flutter app architecture guide (the guide itself does not prescribe folders). Copy the rows into `.maestrokit/knowledge/structure.md` after the developer approves them at gate ②; adapt the naming row to what the project already uses.
+Use for an empty Flutter app, or as the tool standard for new code. A light feature-first layout inspired by the UI layer / data layer split of the Flutter app architecture guide (the guide itself does not prescribe folders). Copy the rows into `.maestrokit/knowledge/structure.md` after the developer approves them at gate ②; adapt the naming row to what the project already uses.
 
 | Kind of file | Folder | Naming |
 |---|---|---|

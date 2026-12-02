@@ -1,14 +1,33 @@
-import { buildMap, mapPath } from '../core/code-map.js';
+import { buildMap, mapPath, topImported } from '../core/code-map.js';
 import { symbols, type Io } from '../lib/output.js';
 
-/** `maestrokit map [--knowledge <dir>] [--json]`: refresh the code map (BR4). */
-export async function mapCommand(o: { cwd: string; io: Io; knowledge?: string; json: boolean }): Promise<number> {
+const TOP_EXPORTS_SHOWN = 5;
+
+/** `maestrokit map [--top <n>] [--knowledge <dir>] [--json]`: refresh the code map; `--top` lists the most-imported files. */
+export async function mapCommand(o: { cwd: string; io: Io; knowledge?: string; json: boolean; top?: string }): Promise<number> {
+  let top: number | undefined;
+  if (o.top !== undefined) {
+    top = /^\d+$/.test(o.top) ? Number(o.top) : 0;
+    if (!Number.isSafeInteger(top) || top < 1) {
+      o.io.stderr.write(`${symbols.error} --top must be a positive integer\n`);
+      return 2;
+    }
+  }
   const r = await buildMap({ cwd: o.cwd, ...(o.knowledge === undefined ? {} : { knowledgeDir: o.knowledge }) });
   for (const w of r.warnings) o.io.stderr.write(`${symbols.warning} ${w}\n`);
+  const most = top === undefined ? undefined : topImported(r.map, top);
   if (o.json) {
-    o.io.stdout.write(`${JSON.stringify({ files: r.map.files.length, reRead: r.reRead, reader: r.map.reader })}\n`);
-  } else {
-    o.io.stdout.write(`map: ${String(r.map.files.length)} files, ${String(r.reRead)} re-read (${r.map.reader} reader) → ${mapPath(o.cwd, o.knowledge)}\n`);
+    const data = { files: r.map.files.length, reRead: r.reRead, reader: r.map.reader, ...(most === undefined ? {} : { top: most }) };
+    o.io.stdout.write(`${JSON.stringify(data)}\n`);
+    return 0;
+  }
+  o.io.stdout.write(`map: ${String(r.map.files.length)} files, ${String(r.reRead)} re-read (${r.map.reader} reader) → ${mapPath(o.cwd, o.knowledge)}\n`);
+  if (most !== undefined) {
+    o.io.stdout.write('Most imported:\n');
+    for (const t of most) {
+      const shown = t.exports.slice(0, TOP_EXPORTS_SHOWN).join(', ') + (t.exports.length > TOP_EXPORTS_SHOWN ? ', …' : '');
+      o.io.stdout.write(`  ${String(t.importers)} ${t.file}${t.exports.length === 0 ? '' : ` — ${shown}`}\n`);
+    }
   }
   return 0;
 }

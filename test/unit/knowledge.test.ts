@@ -12,7 +12,7 @@ async function gitHashObject(cwd: string, file: string): Promise<string> {
   return r.stdout.trim();
 }
 
-describe('gitBlobSha (BR4, plan P3)', () => {
+describe('gitBlobSha (BR4)', () => {
   let dir: string;
   beforeEach(async () => {
     dir = await makeTempDir();

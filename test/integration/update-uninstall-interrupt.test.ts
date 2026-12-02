@@ -6,7 +6,7 @@ import { setupProject } from '../helpers/project.js';
 import { removeDir } from '../helpers/temp.js';
 import { initWith, projectState } from '../helpers/update.js';
 
-// Spec 2026-12-01-update-uninstall BR9 + plan "Errors and exit codes": Ctrl-C → rollback, exit 130 (step 5 F1).
+// update / uninstall BR9 + plan "Errors and exit codes": Ctrl-C → rollback, exit 130 (step 5 F1).
 const cleanup: string[] = [];
 afterEach(async () => {
   for (const dir of cleanup.splice(0)) await removeDir(dir);

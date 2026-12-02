@@ -14,7 +14,7 @@ export interface TransactionSteps {
   readonly afterPlace?: () => Promise<void>;
   /** Undoes what `afterPlace` changed. */
   readonly onRollback?: () => Promise<void>;
-  /** Absolute path that `onRollback` restores; shown when the restore fails (BR3). */
+  /** Absolute path that `onRollback` restores; shown when the restore fails. */
   readonly rollbackTarget?: string;
 }
 
@@ -65,7 +65,7 @@ async function ensureParents(projectDir: string, target: string): Promise<string
 
 /**
  * Stages every item in a temp folder inside the project, then moves them into place. Any failure
- * or an abort removes what this run created and calls `onRollback` (BR9, plan P6).
+ * or an abort removes what this run created and calls `onRollback`.
  */
 export async function runTransaction(
   projectDir: string,

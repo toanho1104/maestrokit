@@ -9,7 +9,7 @@ const LOCKFILES: readonly (readonly [string, PackageManager])[] = [
   ['bun.lockb', 'bun'],
 ];
 
-/** The project's package manager from its lockfile in `dir` (not in subfolders); npm when none (BR1). */
+/** The project's package manager from its lockfile in `dir` (not in subfolders); npm when none. */
 export async function detectPackageManager(dir: string): Promise<PackageManager> {
   for (const [file, manager] of LOCKFILES) {
     try {

@@ -42,8 +42,9 @@ describe('package.json (BR1)', () => {
     expect(lock.name).toBe('maestrokit');
   });
 
-  it('TC3a/AC5 (BR4): files whitelist is exactly the published list, without rules/ or templates/', async () => {
-    expect([...((await pkg()).files ?? [])].sort()).toEqual(['dist/', 'commands/', 'agents/', 'shared/', 'tech/', 'THIRD_PARTY.md'].sort());
+  // Changed by install rules (BR1): rules/ is shipped now.
+  it('TC3a/AC5 (BR4): files whitelist is exactly the published list (rules/ included), without templates/', async () => {
+    expect([...((await pkg()).files ?? [])].sort()).toEqual(['dist/', 'commands/', 'agents/', 'rules/', 'shared/', 'tech/', 'THIRD_PARTY.md'].sort());
   });
 
   it('TC3a: keywords name every supported stack', async () => {
@@ -61,7 +62,7 @@ describe('npm pack contents (AC3, BR2)', () => {
     for (const required of [
       'package.json', 'README.md', 'LICENSE', 'THIRD_PARTY.md', 'dist/cli.js', 'dist/main.js',
       'commands/mk-feat.md', 'commands/mk-feat-notest.md', 'agents/tester/mk-tester.md',
-      'agents/tester/skills/mk-test/SKILL.md', 'shared/mk-rules/SKILL.md', 'shared/mk-plan/references/structure-expo.md',
+      'agents/tester/skills/mk-test/SKILL.md', 'rules/mk-rules.md', 'rules/mk-ask.md', 'shared/mk-plan/references/structure-expo.md',
       'tech/frameworks/react-native/stack.yaml',
     ]) {
       expect(files, required).toContain(required);

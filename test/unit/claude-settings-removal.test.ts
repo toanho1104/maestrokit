@@ -4,7 +4,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { planSettingsRemoval, SETTINGS_PATH } from '../../src/core/claude-settings.js';
 import { makeTempDir, removeDir } from '../helpers/temp.js';
 
-// Spec 2026-12-01-update-uninstall BR6, plan P4: uninstall takes back only the rules init added.
+// update / uninstall BR6: uninstall takes back only the rules init added.
 const TOOL = ['Bash(npx maestrokit:*)', 'Bash(git status:*)'];
 const json = (data: unknown): string => `${JSON.stringify(data, null, 2)}\n`;
 
@@ -23,7 +23,7 @@ async function projectWith(settings: string | null): Promise<string> {
 }
 const record = (created: boolean, added: string[] = TOOL) => ({ path: SETTINGS_PATH, created, added });
 
-describe('planSettingsRemoval (BR6, P4)', () => {
+describe('planSettingsRemoval (BR6)', () => {
   it('AC8: no settings in the record (null / undefined) → none', async () => {
     const dir = await projectWith(json({ permissions: { allow: TOOL } }));
     expect(await planSettingsRemoval(dir, null)).toEqual({ kind: 'none' });

@@ -16,7 +16,7 @@ export interface StaleModule {
   readonly changed: string[];
   readonly missing: string[];
   readonly new: string[];
-  /** listed files that directly import a CHANGED file (BR7) */
+  /** listed files that directly import a CHANGED file */
   readonly depChanged: string[];
 }
 
@@ -26,11 +26,15 @@ export interface StaleReport {
   readonly fresh: boolean;
   /** false = no knowledge folder */
   readonly found: boolean;
+  /** asked-for module names with no note, in input order, once each */
+  readonly unknown: string[];
+  /** every note's module name, sorted */
+  readonly known: string[];
 }
 
 const ROW = /^\|\s*`([^`]+)`\s*\|\s*([0-9a-f]{7,40})\s*\|/i;
 
-/** Rows of the `## Sources` table of a module note (D225). */
+/** Rows of the `## Sources` table of a module note. */
 export function parseSources(markdown: string): SourceRow[] {
   const rows: SourceRow[] = [];
   let inSources = false;
@@ -62,18 +66,26 @@ async function filesIn(dir: string): Promise<string[]> {
   }
 }
 
-/** Compares every note's Sources table with the files (BR4, BR5). */
-export async function runStale(o: { cwd: string; knowledgeDir?: string }): Promise<StaleReport> {
+/**
+ * Compares every note's Sources table with the files. With `modules`, only those notes are reported (input order,
+ * once each); CHANGED is still computed for every note, so DEP-CHANGED sees changes listed elsewhere.
+ */
+export async function runStale(o: { cwd: string; knowledgeDir?: string; modules?: readonly string[] }): Promise<StaleReport> {
   const modulesDir = path.resolve(o.cwd, o.knowledgeDir ?? DEFAULT_KNOWLEDGE_DIR, 'modules');
   let noteFiles: string[];
   try {
     noteFiles = (await readdir(modulesDir)).filter((f) => f.endsWith('.md')).sort();
   } catch {
-    return { notes: 0, modules: [], fresh: true, found: false };
+    return { notes: 0, modules: [], fresh: true, found: false, unknown: [], known: [] };
   }
 
+  const names = noteFiles.map((f) => f.slice(0, -3));
+  const asked = [...new Set(o.modules ?? [])];
+  const unknown = asked.filter((m) => !names.includes(m));
+  // named notes first (in the order asked), so a NEW file goes to the first named module that holds its folder
+  const order = [...asked.filter((m) => names.includes(m)), ...names.filter((n) => !asked.includes(n))];
   const notes = await Promise.all(
-    noteFiles.map(async (f) => ({
+    order.map((n) => `${n}.md`).map(async (f) => ({
       module: f.slice(0, -3),
       rows: parseSources(await readFile(path.join(modulesDir, f), 'utf8')),
     })),
@@ -109,15 +121,16 @@ export async function runStale(o: { cwd: string; knowledgeDir?: string }): Promi
     results.push({ module: note.module, changed, missing, new: added, rows });
   }
 
-  // BR7: DEP-CHANGED = a listed file whose direct import is CHANGED in some note
+  // DEP-CHANGED = a listed file whose direct import is CHANGED in some note
   const changedAll = new Set(results.flatMap((r) => r.changed));
-  // spec mvp-cleanup BR6: the map is needed only for DEP-CHANGED, which needs a CHANGED file
+  // the map is needed only for DEP-CHANGED, which needs a CHANGED file
   const importsOf = new Map<string, string[]>();
   if (changedAll.size > 0) {
     const { map } = await buildMap({ cwd: o.cwd, ...(o.knowledgeDir === undefined ? {} : { knowledgeDir: o.knowledgeDir }) });
     for (const f of map.files) importsOf.set(f.path, f.imports.flatMap((i) => (i.resolved === null ? [] : [i.resolved])));
   }
-  const modules: StaleModule[] = results.map((r) => ({
+  const reported = asked.length > 0 ? results.filter((r) => asked.includes(r.module)) : results;
+  const modules: StaleModule[] = reported.map((r) => ({
     module: r.module,
     changed: r.changed,
     missing: r.missing,
@@ -125,5 +138,5 @@ export async function runStale(o: { cwd: string; knowledgeDir?: string }): Promi
     depChanged: r.rows.filter((f) => !changedAll.has(f) && (importsOf.get(f) ?? []).some((d) => changedAll.has(d))),
   }));
   const fresh = modules.every((m) => m.changed.length + m.missing.length + m.new.length + m.depChanged.length === 0);
-  return { notes: notes.length, modules, fresh, found: true };
+  return { notes: notes.length, modules, fresh, found: true, unknown, known: names };
 }

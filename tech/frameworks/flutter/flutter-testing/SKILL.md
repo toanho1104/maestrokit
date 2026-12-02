@@ -3,7 +3,7 @@ name: flutter-testing
 description: How to write Flutter tests with flutter_test (widget and unit tests, finders, pumping, async, fakes and overrides, traceability). Used by mk-tester to write and check tests; the main agent reads it to understand them.
 kind: core
 tier: 2
-version: 1.0.0
+version: 1.1.0
 frameworks: [flutter]
 ecosystem: pub
 libraries: [flutter_test]
@@ -42,4 +42,6 @@ Each test name starts with its AC id; the test report maps AC → test file → 
 - [ ] Widgets are pumped inside the app's wrappers and providers
 - [ ] No real network, storage or platform channel
 - [ ] No `pumpAndSettle` on screens with endless animations
+- [ ] Code with iOS / Android branches has a test per branch (`debugDefaultTargetPlatformOverride`, reset after the test)
+- [ ] No `skip:` and no `// ignore:` in tests
 - [ ] `flutter test` passes for the new files

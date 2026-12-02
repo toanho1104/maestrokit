@@ -21,7 +21,7 @@ async function where(typescript: boolean, name: string) {
 // fixtures/code: use-auth.ts defines useAuth; features/auth/index.ts re-exports it (`export { useAuth } from`)
 // and auth-types (`export * from`); login-screen imports useAuth via the barrel, profile-screen directly,
 // settings-screen imports only AUTH_KEY via the barrel, format.ts names useAuth in a comment only.
-describe.each([false, true])('findName (BR5, AC4, plan P3) — typescript=%s', (typescript) => {
+describe.each([false, true])('findName (BR5, AC4) — typescript=%s', (typescript) => {
   it('AC4: where useAuth → the defining file', async () => {
     const r = await where(typescript, 'useAuth');
     expect(r.definitions).toContainEqual(expect.objectContaining({ file: 'src/features/auth/use-auth.ts' }));
@@ -41,7 +41,7 @@ describe.each([false, true])('findName (BR5, AC4, plan P3) — typescript=%s', (
     }
   });
 
-  it('AC4 (plan P3): `export * from` barrel — AUTH_KEY importer through features/auth (../auth)', async () => {
+  it('AC4: `export * from` barrel — AUTH_KEY importer through features/auth (../auth)', async () => {
     const r = await where(typescript, 'AUTH_KEY');
     expect(r.definitions).toContainEqual(expect.objectContaining({ file: 'src/features/auth/auth-types.ts' }));
     expect(r.importers).toContain('src/features/settings/settings-screen.tsx');

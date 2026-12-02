@@ -20,7 +20,7 @@ async function gitProject(): Promise<{ dir: string; write(rel: string, text?: st
   await write('src/legacy/old.ts'); // committed, in no structure row: not new, so not checked
   await gitInit(dir);
   await gitCommitAll(dir, 'base');
-  // .maestrokit/ is hidden from git in real installs (D222)
+  // .maestrokit/ is hidden from git in real installs
   await writeText(path.join(dir, '.git', 'info', 'exclude'), '.maestrokit/\n');
   const template = await readFile(path.join(REPO_ROOT, 'shared', 'mk-plan', 'references', 'structure-expo.md'), 'utf8');
   await write('.maestrokit/knowledge/structure.md', structureFromTemplate(template));

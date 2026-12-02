@@ -8,7 +8,7 @@ import { createTestIo, type TestIo } from './io.js';
 import { FIXED_NOW, testPackageInfo } from './project.js';
 import { listTree, makeTempDir, readBytesOrNull, sha256Hex, snapshotTree, writeText } from './temp.js';
 
-/** Spec 2026-12-01-update-uninstall: helpers for update / uninstall tests (non-TTY Io, injected content roots). */
+/** update / uninstall: helpers for update / uninstall tests (non-TTY Io, injected content roots). */
 
 export const skillMd = (name: string, body = ''): string =>
   `---\nname: ${name}\ndescription: d\nkind: role\ntier: 1\nversion: 1.0.0\n---\n# ${name}\n${body}`;

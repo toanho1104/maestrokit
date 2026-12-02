@@ -3,7 +3,7 @@ import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { hasRepoFile, readJson, REPO_ROOT } from '../helpers/temp.js';
 
-// Spec 2026-12-01-update-uninstall BR11–BR13 / AC12: repo content checks.
+// update / uninstall BR11–BR13 / AC12: repo content checks.
 const read = async (rel: string): Promise<string> => (await readFile(path.join(REPO_ROOT, ...rel.split('/')), 'utf8')).replace(/\r\n/g, '\n');
 const REPO = 'github.com/toanho1104/maestrokit';
 
@@ -48,13 +48,15 @@ describe('README install / update / remove (BR12, AC12)', () => {
   });
 });
 
-// Private repo only (D250): skipped in the public copy.
-describe.skipIf(!hasRepoFile('.claude/commands/feat.md'))('internal feat.md mirrors P14 (BR13, AC12)', () => {
-  it('AC12: .claude/commands/feat.md tells the main session to read each step skill once per flow', async () => {
+// Private repo only: skipped in the public copy.
+describe.skipIf(!hasRepoFile('.claude/commands/feat.md'))('internal feat.md mirrors the product: read each step skill (BR13, AC12)', () => {
+  // Changed by install rules (BR9): "once per flow" → in every new session and after a compaction.
+  it('AC12: .claude/commands/feat.md tells the main session to read each step skill per session and after a compaction', async () => {
     const t = await read('.claude/commands/feat.md');
     const line = t.split('\n').find((l) => /\.claude\/skills\/<[^>]+>\/SKILL\.md/.test(l));
     expect(line, 'no `.claude/skills/<skill>/SKILL.md` line').toBeDefined();
     expect(line).toMatch(/\bread/i);
-    expect(line).toMatch(/once per flow/i);
+    expect(line).toMatch(/new session/i);
+    expect(line).toMatch(/compaction/i);
   });
 });

@@ -2,9 +2,13 @@ import { readFile } from 'node:fs/promises';
 import path from 'node:path';
 import { execa } from 'execa';
 import { describe, expect, it } from 'vitest';
+import { parse } from 'yaml';
+import { commonChoices } from '../helpers/content.js';
 import { REPO_ROOT } from '../helpers/temp.js';
 
 const RN_CORE = 'tech/frameworks/react-native/rn-core/SKILL.md';
+/** Common choices live in rn-core's references/common-choices.md (moved there from the skill). */
+const RN_CORE_DIR = 'tech/frameworks/react-native/rn-core';
 const MK_PLAN = 'shared/mk-plan/SKILL.md';
 const MK_KNOWLEDGE = 'shared/mk-knowledge/SKILL.md';
 
@@ -29,8 +33,8 @@ function tableRows(text: string): string[] {
 const version = (text: string): string | undefined => /^version:\s*(\S+)\s*$/m.exec(text)?.[1];
 
 describe('rn-core Common choices (BR1)', () => {
-  it('AC1: has a `## Common choices` table with forms, server data, global state, storage, secrets and navigation', async () => {
-    const rows = tableRows(section(await read(RN_CORE), 'Common choices')).map((r) => r.toLowerCase());
+  it('AC1: has a Common choices table with forms, server data, global state, storage, secrets and navigation', async () => {
+    const rows = tableRows(await commonChoices(RN_CORE_DIR)).map((r) => r.toLowerCase());
     expect(rows.length).toBeGreaterThanOrEqual(5);
     for (const problem of [/form/, /server data|api/, /global.*state|client state/, /storage/, /secret/, /navigation/]) {
       expect(rows.some((r) => problem.test(r)), `row for ${String(problem)}`).toBe(true);
@@ -38,7 +42,7 @@ describe('rn-core Common choices (BR1)', () => {
   });
 
   it('AC1: the forms row recommends react-hook-form + zod', async () => {
-    const rows = tableRows(section(await read(RN_CORE), 'Common choices'));
+    const rows = tableRows(await commonChoices(RN_CORE_DIR));
     const forms = rows.find((r) => /form/i.test(r));
     expect(forms).toBeDefined();
     expect(forms).toContain('react-hook-form');
@@ -52,11 +56,12 @@ describe('rn-core Common choices (BR1)', () => {
 });
 
 describe('mk-plan Library choices step (BR2, BR3, BR5, BR6)', () => {
-  it('AC2: has a `## Library choices` section between the plan.md template and the Structure item', async () => {
+  it('AC2: has a `## Library choices` section after the plan.md template (and before the Structure item, when mk-plan still has one)', async () => {
     const text = await read(MK_PLAN);
     const lib = text.indexOf('\n## Library choices');
     expect(lib).toBeGreaterThan(text.indexOf('\n## plan.md'));
-    expect(lib).toBeLessThan(text.indexOf('\n## Structure item'));
+    const structure = text.indexOf('\n## Structure item');
+    if (structure !== -1) expect(lib).toBeLessThan(structure);
   });
 
   it('AC2: checks package.json first and reuses an installed library without asking', async () => {
@@ -68,7 +73,7 @@ describe('mk-plan Library choices step (BR2, BR3, BR5, BR6)', () => {
 
   it('AC2: points to the stack skill `Common choices` and offers (a) library / (b) no dependency with a recommendation', async () => {
     const step = section(await read(MK_PLAN), 'Library choices');
-    expect(step).toContain('Common choices');
+    expect(step).toMatch(/Common choices|common-choices\.md/);
     expect(step).toContain('(a)');
     expect(step).toContain('(b)');
     expect(step).toMatch(/no dependency/i);
@@ -89,10 +94,15 @@ describe('mk-plan Library choices step (BR2, BR3, BR5, BR6)', () => {
     expect(gate).toMatch(/library choice/i);
   });
 
-  it('AC5: the Library choices step installs only after gate ② (Expo: `npx expo install`)', async () => {
+  // The install command moved from mk-plan to `.maestrokit/stack.yaml` (`commands.install`); Expo keeps `npx expo install`.
+  it('AC5: the Library choices step installs only after gate ② (Expo: `npx expo install`, from mk-plan or the Expo profile)', async () => {
     const step = section(await read(MK_PLAN), 'Library choices');
     expect(step).toMatch(/after gate ②/);
-    expect(step).toContain('npx expo install');
+    if (!step.includes('npx expo install')) {
+      expect(step).toMatch(/stack\.yaml/);
+      const rn = parse(await read('tech/frameworks/react-native/stack.yaml')) as { variants: { expo: { commands: { install: string } } } };
+      expect(rn.variants.expo.commands.install).toBe('npx expo install {pkg}');
+    }
   });
 });
 
@@ -118,7 +128,7 @@ describe('versions (BR7)', () => {
     [RN_CORE, '1.1.0'],
     [MK_KNOWLEDGE, '1.3.0'],
   ])('AC6: %s is version >= %s', async (rel, min) => {
-    // >= not ===: later flows bump these skills again (D207); TEST-DISPUTE D1 of spec 2026-12-01-flutter-content
+    // >= not ===: later flows bump these skills again (skill versions are bumped on every content change)
     const parts = (v: string | undefined): number[] => (v ?? '').split('.').map(Number);
     const [a, b] = [parts(version(await read(rel))), parts(min)];
     expect(a).toHaveLength(3);

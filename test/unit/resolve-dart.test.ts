@@ -3,7 +3,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { resolveImport, type ResolveContext } from '../../src/core/code/resolve.js';
 import { makeTempDir, removeDir, writeText } from '../helpers/temp.js';
 
-// spec 2026-12-01-dart-reader · BR5 / AC3 (resolution), BR7 / AC7 (no package name), plan P5.
+// Dart reader · BR5 / AC3 (resolution), BR7 / AC7 (no package name).
 let root = '';
 let projectDir = '';
 const FILES = ['lib/main.dart', 'lib/x.dart', 'lib/src/a.dart', 'lib/src/b.dart', 'lib/src/counter/counter_page.dart', 'test/widget_test.dart'];

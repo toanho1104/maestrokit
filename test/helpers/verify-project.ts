@@ -4,7 +4,7 @@ import { parse, stringify } from 'yaml';
 import { makeTempDir, REPO_ROOT, writeText } from './temp.js';
 
 /**
- * Temp projects for `verify` (spec 2026-11-30-verify-stale). No src/ imports, so CLI tests can use it too.
+ * Temp projects for `verify` (verify / stale). No src/ imports, so CLI tests can use it too.
  *
  * Every script is `node step.js <name> [exitCode] [lines]`: it appends `<name> CI=<value>` to `steps.log`,
  * prints `<name>-out-01` … `<name>-out-<lines>` and exits with `exitCode`. No npm install, no network.

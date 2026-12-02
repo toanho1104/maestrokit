@@ -1,7 +1,7 @@
 import { buildMap, findName } from '../core/code-map.js';
 import { symbols, type Io } from '../lib/output.js';
 
-/** `maestrokit where <name> [--knowledge <dir>] [--json]` (BR5); always exit 0. */
+/** `maestrokit where <name> [--knowledge <dir>] [--json]`; always exit 0. */
 export async function whereCommand(o: { cwd: string; io: Io; name: string; knowledge?: string; json: boolean }): Promise<number> {
   const { map, warnings } = await buildMap({ cwd: o.cwd, ...(o.knowledge === undefined ? {} : { knowledgeDir: o.knowledge }) });
   for (const w of warnings) o.io.stderr.write(`${symbols.warning} ${w}\n`);

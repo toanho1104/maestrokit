@@ -21,7 +21,7 @@ async function expoProject(knowledgeDir = '.maestrokit/knowledge'): Promise<stri
 const check = (cwd: string, files: string[], knowledgeDir?: string) =>
   checkStructure({ cwd, files, ...(knowledgeDir === undefined ? {} : { knowledgeDir }) });
 
-describe('checkStructure — Folder column (BR6, AC5, plan P4)', () => {
+describe('checkStructure — Folder column (BR6, AC5)', () => {
   it('AC5: src/features/cart/screens/cart-screen.tsx fits a row', async () => {
     const r = await check(await expoProject(), ['src/features/cart/screens/cart-screen.tsx']);
     expect(r.found).toBe(true);
@@ -91,7 +91,7 @@ describe('checkStructure — Folder column (BR6, AC5, plan P4)', () => {
 });
 
 // Step 5: Folder-column entries that name a file or a file pattern.
-describe('checkStructure — file entries in the Folder column (BR6, plan P4)', () => {
+describe('checkStructure — file entries in the Folder column (BR6)', () => {
   async function projectWith(rows: string[]): Promise<string> {
     const root = await makeTempDir('mk-structure-');
     cleanup.push(root);

@@ -3,7 +3,7 @@ import path from 'node:path';
 import { parse } from 'yaml';
 import { describe, expect, it } from 'vitest';
 import { splitFrontmatter } from '../../src/core/frontmatter.js';
-import { ConfigSchema } from '../../src/core/schemas/config.js';
+import { ConfigSchema, DEFAULT_CONFIG } from '../../src/core/schemas/config.js';
 import { ProjectManifestSchema } from '../../src/core/schemas/manifest.js';
 import { InstallRecordSchema } from '../../src/core/schemas/record.js';
 import { SkillFrontmatterSchema } from '../../src/core/schemas/skill.js';
@@ -107,6 +107,31 @@ describe('ConfigSchema (BR5)', () => {
   });
 });
 
+describe('ConfigSchema testerModel (p26 BR1)', () => {
+  it('AC1: DEFAULT_CONFIG is { keepSpecs: 0, language: auto, testerModel: inherit }', () => {
+    expect(DEFAULT_CONFIG).toEqual({ keepSpecs: 0, language: 'auto', testerModel: 'inherit' });
+  });
+
+  it('AC1: accepts the new starter config with testerModel inherit', () => {
+    expect(ConfigSchema.safeParse({ keepSpecs: 0, language: 'auto', testerModel: 'inherit' }).success).toBe(true);
+  });
+
+  it.each(['sonnet', 'opus', 'haiku', 'fable', 'claude-sonnet-4-5'])('AC1: accepts testerModel %s', (model) => {
+    expect(ConfigSchema.safeParse({ keepSpecs: 0, language: 'auto', testerModel: model }).success).toBe(true);
+  });
+
+  it('AC1: accepts an existing config.yml without testerModel', () => {
+    expect(ConfigSchema.safeParse(parse('keepSpecs: 3\nlanguage: vi\n')).success).toBe(true);
+  });
+
+  it.each([
+    ['an empty testerModel', { keepSpecs: 0, language: 'auto', testerModel: '' }],
+    ['a non-string testerModel', { keepSpecs: 0, language: 'auto', testerModel: 4 }],
+  ])('AC1: rejects %s', (_label, value) => {
+    expect(ConfigSchema.safeParse(value).success).toBe(false);
+  });
+});
+
 describe('InstallRecordSchema (BR5)', () => {
   const record = {
     recordVersion: 1,
@@ -135,7 +160,7 @@ describe('InstallRecordSchema (BR5)', () => {
   });
 });
 
-// spec 2026-12-01-init-allowlist AC5 (BR5, P4): optional `settings` record, strict.
+// init allowlist AC5 (BR5): optional `settings` record, strict.
 describe('InstallRecordSchema settings (AC5, BR5)', () => {
   const record = {
     recordVersion: 1,

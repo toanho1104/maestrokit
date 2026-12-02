@@ -14,7 +14,7 @@ const WARNING = 'Baseline unreadable — ignored. Run maestrokit verify --save-b
 
 const fullPath = (cwd: string): string => path.join(cwd, ...BASELINE_FILE.split('/'));
 
-/** Missing file → nulls; unreadable or invalid → a warning and no baseline (P7). */
+/** Missing file → nulls; unreadable or invalid → a warning and no baseline. */
 export async function readBaseline(cwd: string): Promise<{ baseline: Baseline | null; warning: string | null }> {
   let text: string;
   try {
@@ -31,16 +31,16 @@ export async function readBaseline(cwd: string): Promise<{ baseline: Baseline | 
   }
 }
 
-/** Saves every failure of a report made without a baseline; temp file + rename (P8). Returns the number of failures saved. */
-export async function writeBaseline(cwd: string, report: VerifyReport): Promise<number> {
+/** Saves every failure of a report made without a baseline, and `commit` (HEAD on a clean tree, else null); temp file + rename. Returns the number of failures saved. */
+export async function writeBaseline(cwd: string, report: VerifyReport, commit: string | null): Promise<number> {
   const steps: Partial<Record<VerifyStepName, BaselineStep>> = {};
   let count = 0;
   for (const s of report.steps) {
     const keys = s.failures.map((f) => failureKey(s.name, f));
     count += keys.length;
-    steps[s.name] = { failed: s.status === 'fail', parsed: s.parsed, keys, exitCode: s.exitCode };
+    steps[s.name] = { failed: s.status === 'fail', parsed: s.parsed, keys, exitCode: s.exitCode, unread: s.unread };
   }
-  const baseline: Baseline = { version: 1, steps };
+  const baseline: Baseline = { version: 1, commit, steps };
   try {
     await writeFileAtomic(fullPath(cwd), `${JSON.stringify(baseline, null, 2)}\n`);
   } catch (error) {
@@ -49,7 +49,12 @@ export async function writeBaseline(cwd: string, report: VerifyReport): Promise<
   return count;
 }
 
-/** Multiset diff: a key saved n times hides at most n current failures (BR3). */
+/** Number of failures a baseline holds (every key of every step). */
+export function baselineCount(b: Baseline): number {
+  return Object.values(b.steps).reduce((n, s) => n + (s?.keys.length ?? 0), 0);
+}
+
+/** Multiset diff: a key saved n times hides at most n current failures. */
 export function newFailures(step: VerifyStepName, failures: Failure[], base: BaselineStep | undefined): { fresh: Failure[]; preExisting: number } {
   const left = new Map<string, number>();
   for (const k of base?.keys ?? []) left.set(k, (left.get(k) ?? 0) + 1);

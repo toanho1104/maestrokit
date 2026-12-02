@@ -24,7 +24,7 @@ export interface SkillVersionReport {
 
 const SKILL_ROOTS = ['agents/**/SKILL.md', 'shared/**/SKILL.md', 'tech/**/SKILL.md'];
 
-/** Highest `vX.Y.Z[-pre]` tag by semver, or null (D207). */
+/** Highest `vX.Y.Z[-pre]` tag by semver, or null. */
 export function latestReleaseTag(tags: readonly string[]): string | null {
   let best: string | null = null;
   for (const tag of tags) {
@@ -58,7 +58,7 @@ async function changedSince(repo: string, tag: string, dir: string): Promise<boo
 
 /**
  * Every skill needs a valid semver `version`; a skill whose files changed since the highest
- * release tag needs a higher version than it had there (D207). Without a tag: format only.
+ * release tag needs a higher version than it had there. Without a tag: format only.
  */
 export async function checkSkillVersions(repo: string): Promise<SkillVersionReport> {
   const skillFiles = (await glob(SKILL_ROOTS, { cwd: repo, onlyFiles: true })).sort();

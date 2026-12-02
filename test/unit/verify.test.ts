@@ -73,7 +73,7 @@ describe('verifyCommand --json (BR6, AC4)', () => {
     expect(r.code).toBe(1);
     const data = JSON.parse(r.stdout) as { ok: boolean; steps: Record<string, unknown>[] };
     expect(data.ok).toBe(false);
-    // AC10 (spec 2026-11-30-verify-baseline) adds failures/preExisting/parsed; the old fields must stay.
+    // AC10 (verify baseline) adds failures/preExisting/parsed; the old fields must stay.
     for (const s of data.steps) expect(Object.keys(s)).toEqual(expect.arrayContaining(['command', 'exitCode', 'name', 'status', 'tail']));
     expect(data.steps[0]).toMatchObject({ name: 'typecheck', status: 'pass', exitCode: 0 });
     expect(data.steps[1]).toMatchObject({ name: 'lint', command: null, status: 'skipped', exitCode: null, tail: [] });

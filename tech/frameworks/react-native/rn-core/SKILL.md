@@ -3,7 +3,7 @@ name: rn-core
 description: Core React Native rules (components, lists, effects, platforms, theming, screen states, security, accessibility, startup). Project conventions win; these are defaults.
 kind: core
 tier: 2
-version: 1.1.0
+version: 1.2.0
 frameworks: [react-native]
 libraries: [react-native]
 inspired_by: [callstackincubator/agent-skills react-native-best-practices (MIT), expo/skills native-ui + data-fetching (MIT)]
@@ -34,18 +34,9 @@ inspired_by: [callstackincubator/agent-skills react-native-best-practices (MIT),
   - Touch targets are large enough.
   - State is exposed (`accessibilityState`) where it changes (disabled, selected).
 - **RN-10 Startup.** Import from the module directly; avoid barrel `index.ts` re-exports on startup paths.
-- **RN-11 (safety) Native changes need approval.** Do not add native libraries or edit `ios/` / `android/` config unless the approved task says so; these need pod install and a rebuild (R-SAFE-03).
+- **RN-11 (safety) Native changes need approval.** Do not add native libraries or edit `ios/` / `android/` config unless the approved task says so; these need pod install and a rebuild (mk-rules R6).
 
-## Common choices
-Used by `mk-plan` §Library choices: an installed library for the problem always wins; otherwise offer the recommendation at gate ②.
-| Problem | Recommended when none installed | No library is fine when |
-|---|---|---|
-| Forms + validation | `react-hook-form` + `zod` | 1–2 fields, no validation rules |
-| Server data / API calls | `@tanstack/react-query` + `fetch` (`axios` if installed) | one request, no cache or refetch |
-| Global client state | `zustand` (`redux` / RTK if installed) | 1–2 values → React context |
-| Local storage (not secret) | `@react-native-async-storage/async-storage` (`react-native-mmkv` with dev builds, when speed matters) | — |
-| Secrets, tokens | Expo `expo-secure-store` · bare `react-native-keychain` | never (RN-08) |
-| Navigation | Expo `expo-router` · bare `@react-navigation/native` | usually already installed |
+Library recommendations for `mk-plan` only: `references/common-choices.md`.
 
 ## Quick checks before handoff
 - [ ] No `ScrollView` + `map` over long data
@@ -54,6 +45,7 @@ Used by `mk-plan` §Library choices: an installed library for the problem always
 - [ ] Loading, empty and error states handled where data loads
 - [ ] No token or secret outside secure storage; nothing sensitive logged
 - [ ] Interactive elements have role + label
+- [ ] iOS and Android both handled (platform differences, permissions, safe areas)
 
 ## References (open only when needed)
 - `references/performance.md`: lists, re-renders, startup, memory (from Callstack priorities).

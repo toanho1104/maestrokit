@@ -8,7 +8,7 @@ import { fileURLToPath } from 'node:url';
 /** Absolute path of the maestrokit repository (the package under test). */
 export const REPO_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
 /**
- * True when a private-repo-only file (`.claude/`, `docs/`, ...) is present. The public copy (D250) leaves
+ * True when a private-repo-only file (`.claude/`, `docs/`, ...) is present. The public copy leaves
  * these out, so assertions on them use `skipIf(!hasRepoFile(rel))`.
  */
 export const hasRepoFile = (rel: string): boolean => existsSync(path.join(REPO_ROOT, ...rel.split('/')));

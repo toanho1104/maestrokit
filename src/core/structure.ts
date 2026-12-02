@@ -9,7 +9,7 @@ interface Rule {
   readonly deep: boolean;
 }
 
-/** Backtick paths of the Folder column (2nd cell) of `structure.md` (plan P4). */
+/** Backtick paths of the Folder column (2nd cell) of `structure.md`. */
 export function structureRules(markdown: string): Rule[] {
   const rules: Rule[] = [];
   for (const line of markdown.split(/\r?\n/)) {
@@ -52,7 +52,7 @@ async function newFiles(cwd: string): Promise<string[]> {
   return [...new Set([...lines(untracked), ...lines(added)])].sort();
 }
 
-/** Checks new (or given) files against the Folder column of structure.md (BR6). */
+/** Checks new (or given) files against the Folder column of structure.md. */
 export async function checkStructure(o: { cwd: string; knowledgeDir?: string; files?: string[] }): Promise<{ found: boolean; checked: string[]; misses: string[] }> {
   let markdown: string;
   try {
