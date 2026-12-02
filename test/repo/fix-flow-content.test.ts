@@ -333,7 +333,8 @@ describe('shipped docs and tester for the fix flow (BR7)', () => {
     expect(lineWith(text, /\.claude\/commands\//, /mk-fix\.md/, /mk-fix-notest\.md/), 'What gets installed').toBeDefined();
   });
 
-  it('AC7: overview names /mk-fix and /mk-fix-notest in its table and has a `/mk-fix` section', async () => {
+  // docs/ is not in the public copy
+  it.skipIf(!hasRepoFile('docs/overview.md'))('AC7: overview names /mk-fix and /mk-fix-notest in its table and has a `/mk-fix` section', async () => {
     const text = await read('docs/overview.md');
     expect(lineWith(text, /^\|/, /mk-fix\.md/, /mk-fix-notest/), 'no table row for the fix commands').toBeDefined();
     expect(text).toMatch(/^## [^\n]*`\/mk-fix /m);

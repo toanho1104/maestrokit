@@ -218,15 +218,21 @@ describe('shipped docs (BR7)', () => {
     expect(text).not.toMatch(/--top\b/);
   });
 
-  it('AC7: overview names mk-learn in its table and has a `## 3c. /mk-learn` section', async () => {
+  // docs/ is not in the public copy
+  it.skipIf(!hasRepoFile('docs/overview.md'))('AC7: overview names mk-learn in its table and has a `## 3c. /mk-learn` section', async () => {
     const text = await read('docs/overview.md');
     expect(lineWith(text, /^\|/, /mk-learn/), 'no table row for mk-learn').toBeDefined();
     expect(text).toMatch(/^## 3c\. `?\/mk-learn/m);
   });
 
-  it('AC7: a minor changeset names /mk-learn', async () => {
-    const dir = path.join(REPO_ROOT, '.changeset');
-    const texts = await Promise.all((await readdir(dir)).filter((f) => f.endsWith('.md')).map((f) => read(`.changeset/${f}`)));
+  it('AC7: a minor changeset names /mk-learn (pending, or released into .changeset/pre/)', async () => {
+    const files: string[] = [];
+    for (const sub of ['.changeset', '.changeset/pre']) {
+      if (!hasRepoFile(sub)) continue;
+      const names = await readdir(path.join(REPO_ROOT, ...sub.split('/')));
+      files.push(...names.filter((f) => f.endsWith('.md')).map((f) => `${sub}/${f}`));
+    }
+    const texts = await Promise.all(files.map((f) => read(f)));
     const hit = texts.find((t) => t.includes('/mk-learn'));
     expect(hit, 'no changeset names /mk-learn').toBeDefined();
     expect(hit).toMatch(/^['"]maestrokit['"]:\s*minor\s*$/m);

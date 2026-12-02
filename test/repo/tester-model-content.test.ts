@@ -102,7 +102,8 @@ describe('mk-feat.md status.md Tester model (p26 BR4)', () => {
 });
 
 describe('README and overview name testerModel (p26 BR5)', () => {
-  it.each(['README.md', 'docs/overview.md'])('AC5: %s names `testerModel` with its default `inherit`', async (rel) => {
+  // docs/ is not in the public copy
+  it.each(['README.md', 'docs/overview.md'].filter((rel) => hasRepoFile(rel)))('AC5: %s names `testerModel` with its default `inherit`', async (rel) => {
     expect(linesWith(await read(rel), /testerModel/).some((l) => /\binherit\b/.test(l))).toBe(true);
   });
 
