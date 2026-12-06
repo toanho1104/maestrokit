@@ -52,11 +52,12 @@ describe('verifyCommand — text (BR3)', () => {
     expect(lines(r.stdout).map((l) => l.trim())).toEqual(['✖ typecheck (exit 2)', 'typecheck-out-01', 'typecheck-out-02', '✔ lint', '✖ test (exit 5)', 'test-out-01']);
   });
 
-  it('AC3: skipped lint → "– lint skipped", exit 0', async () => {
+  // Changed in stack-free core: a step with no command prints the "no command" line.
+  it('AC3: skipped lint → "– lint: no command — set commands.lint in .maestrokit/config.yml", exit 0', async () => {
     const p = await project({ scripts: { typecheck: PASSING_SCRIPTS.typecheck!, test: PASSING_SCRIPTS.test! } });
     const r = await run(p);
     expect(r.code).toBe(0);
-    expect(lines(r.stdout)).toEqual(['✔ typecheck', '– lint skipped', '✔ test']);
+    expect(lines(r.stdout)).toEqual(['✔ typecheck', '– lint: no command — set commands.lint in .maestrokit/config.yml', '✔ test']);
   });
 
   it('BR6: no colour without a TTY', async () => {

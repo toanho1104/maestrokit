@@ -1,8 +1,8 @@
-import { access, readFile } from 'node:fs/promises';
+import { access } from 'node:fs/promises';
 import path from 'node:path';
 import { execa } from 'execa';
-import { parse } from 'yaml';
 import { detectPackageManager } from './package-manager.js';
+import { readConfig } from './config.js';
 import { MaestroError } from './errors.js';
 import { readProject } from './project.js';
 import { newFailures, readBaseline } from './verify-baseline.js';
@@ -41,19 +41,10 @@ export interface VerifyReport {
 }
 
 const STEPS: readonly VerifyStepName[] = ['typecheck', 'lint', 'test'];
-/** stack.yaml `commands` key used as the fallback of each step. */
-const FALLBACK: Readonly<Record<VerifyStepName, string>> = { typecheck: 'typecheck', lint: 'lint', test: 'test_all' };
 const TAIL_LINES = 15;
 
-async function stackCommands(cwd: string): Promise<Record<string, unknown>> {
-  try {
-    const data: unknown = parse(await readFile(path.join(cwd, '.maestrokit', 'stack.yaml'), 'utf8'));
-    const commands = (data as { commands?: unknown } | null)?.commands;
-    return typeof commands === 'object' && commands !== null ? (commands as Record<string, unknown>) : {};
-  } catch {
-    return {};
-  }
-}
+/** Note of a step with no command anywhere (BR2). */
+const noCommandNote = (step: VerifyStepName): string => `no command — set commands.${step} in .maestrokit/config.yml`;
 
 const ESLINT_COMMAND = /\b(eslint|expo\s+lint)\b/;
 const ESLINT_CONFIGS = [
@@ -98,6 +89,8 @@ function tailOf(output: string): string[] {
 
 /** Runs typecheck, lint and test of the project in `cwd`, each to the end; compares failures with the baseline unless `useBaseline` is false. */
 export async function runVerify(o: { cwd: string; signal: AbortSignal; useBaseline?: boolean }): Promise<VerifyReport> {
+  // an invalid config.yml stops verify before any step runs (AC4)
+  const commands = (await readConfig(o.cwd)).commands ?? {};
   let project;
   try {
     project = await readProject(o.cwd);
@@ -109,32 +102,33 @@ export async function runVerify(o: { cwd: string; signal: AbortSignal; useBaseli
   }
   const scripts = (project.manifest as { scripts?: Record<string, unknown> } | null)?.scripts ?? {};
   const manager = await detectPackageManager(o.cwd);
-  const fallbacks = await stackCommands(o.cwd);
   const { baseline, warning } = o.useBaseline === false ? { baseline: null, warning: null } : await readBaseline(o.cwd);
   const steps: VerifyStep[] = [];
 
   for (const name of STEPS) {
     if (o.signal.aborted) break;
+    const configured = commands[name];
+    const skip = (note: string): void => {
+      steps.push({ name, command: null, status: 'skipped', exitCode: null, tail: [], failures: [], preExisting: 0, parsed: true, unread: [], note });
+    };
+    // order (BR2): config.yml → package.json script → no command
+    if (typeof configured === 'object') {
+      skip(configured.skip);
+      continue;
+    }
     let command: string | null = null;
-    if (typeof scripts[name] === 'string') {
+    if (typeof configured === 'string') {
+      command = configured;
+    } else if (typeof scripts[name] === 'string') {
       command = `${manager} run ${name}`;
-    } else {
-      const fb = fallbacks[FALLBACK[name]];
-      if (typeof fb === 'string' && !fb.includes('{files}')) command = fb;
     }
     // `expo lint` / ESLint without a config would set ESLint up (install packages) — never run it
     if (command !== null && name === 'lint' && runsEslint(command, scripts.lint) && !(await hasEslintConfig(o.cwd, project.manifest))) {
-      steps.push({ name, command: null, status: 'skipped', exitCode: null, tail: [], failures: [], preExisting: 0, parsed: true, unread: [], note: 'no ESLint config' });
-      continue;
-    }
-    const coveredBy = fallbacks[`${name}_covered_by`];
-    if (command === null && typeof coveredBy === 'string') {
-      const note = `covered by ${coveredBy}`;
-      steps.push({ name, command: null, status: 'skipped', exitCode: null, tail: [], failures: [], preExisting: 0, parsed: true, unread: [], note });
+      skip('no ESLint config');
       continue;
     }
     if (command === null) {
-      steps.push({ name, command: null, status: 'skipped', exitCode: null, tail: [], failures: [], preExisting: 0, parsed: true, unread: [] });
+      skip(noCommandNote(name));
       continue;
     }
     const result = await execa(command, {

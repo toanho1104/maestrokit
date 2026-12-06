@@ -6,7 +6,10 @@ export type MaestroErrorCode =
   | 'INTERRUPTED'
   | 'PACKAGE_CONTENT_INVALID'
   | 'NOT_INSTALLED'
-  | 'CONFIRMATION_REQUIRED';
+  | 'CONFIRMATION_REQUIRED'
+  | 'NOT_A_GIT_REPO'
+  | 'UNKNOWN_SKILL'
+  | 'INVALID_CONFIG';
 
 /** An expected failure the user can act on; `main` prints it without a stack (NT-10, NT-11). */
 export class MaestroError extends Error {

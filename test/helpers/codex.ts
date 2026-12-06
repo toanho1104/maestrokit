@@ -2,7 +2,7 @@ import { readFile } from 'node:fs/promises';
 import path from 'node:path';
 import { parse } from 'yaml';
 import { runInit, type InitSummary } from '../../src/commands/init.js';
-import { frontmatterOf, processSkillNames, sourceCommandFiles, stackSkillNames } from './content.js';
+import { frontmatterOf, processSkillNames, sourceCommandFiles } from './content.js';
 import { createTestIo, type TestIo } from './io.js';
 import { FIXED_NOW } from './project.js';
 import { REPO_ROOT } from './temp.js';
@@ -10,8 +10,8 @@ import { pkgWith } from './update.js';
 
 /** Codex support: helpers for init / update / uninstall with `--agent codex|both`. */
 
-/** Local copy of the agent id so this helper does not import the module under test. */
-export type Agent = 'claude' | 'codex';
+/** Local copy of the agent id so this helper does not import the module under test. Changed for Antigravity support: + antigravity. Changed for Cursor support: + cursor. */
+export type Agent = 'claude' | 'codex' | 'antigravity' | 'cursor';
 
 export const CLAUDE_DONE_LINE = 'Done. Type `/mk-feat <description>` to start.';
 export const CODEX_DONE_LINE = 'Done. Type `$mk-feat <description>` to start.';
@@ -23,9 +23,7 @@ export const CODEX_RULES_REL = '.codex/rules/maestrokit.rules';
 
 /** Allow prefixes (same list as the Claude allow rules, see init-settings.test.ts). */
 export const ALWAYS_PREFIXES = ['npx maestrokit', 'git status', 'git diff', 'git log', 'git show', 'git ls-files'];
-export const RN_PREFIXES = ['npx tsc', 'npx jest', 'npx eslint', 'npm test', 'npm run test', 'npm run typecheck', 'npm run lint'];
-export const EXPO_PREFIXES = ['npx expo lint'];
-export const FLUTTER_PREFIXES = ['flutter analyze', 'flutter test', 'dart format'];
+/** Removed for git-required init (BR2): RN_PREFIXES / FLUTTER_PREFIXES — init seeds no commands, so only the always prefixes are allowed. */
 
 /** A command-like `/mk-x` (after start, whitespace, backtick or `(`), not a path segment. */
 export const COMMAND_REF = /(^|[\s`(])\/mk-[a-z]/m;
@@ -64,10 +62,20 @@ export async function flowNames(): Promise<string[]> {
   return (await sourceCommandFiles()).map((f) => path.posix.basename(f, '.md')).sort();
 }
 
-/** Expected `.agents/skills/<name>` folders for an RN variant: flows + process + stack skills + mk-rules + mk-tester (not mk-ask). */
-export async function expectedCodexSkills(variant: 'bare' | 'expo'): Promise<string[]> {
-  return [...new Set([...(await flowNames()), ...(await processSkillNames()), ...(await stackSkillNames(variant)), 'mk-rules', 'mk-tester'])].sort();
+/**
+ * Expected `.agents/skills/<name>` folders: the 6 flows + the given stack skills (not mk-ask).
+ * Changed for step skills out (BR2, BR4): process skills, mk-rules and mk-tester are step files under `.maestrokit/steps/`.
+ * Changed for git-required init (BR2): init installs no stack skill; pass the skills added later (learn step / `skills add`).
+ */
+export async function expectedCodexSkills(extra: readonly string[] = []): Promise<string[]> {
+  return [...new Set([...(await flowNames()), ...extra])].sort();
 }
+
+/** Step folders under `.maestrokit/steps/` (both agents): the process skills. */
+export const expectedStepSkills = (): Promise<string[]> => processSkillNames();
+
+/** Codex-only step files: the flow rules and the tester brief (BR2). */
+export const CODEX_STEP_FILES = ['.maestrokit/steps/mk-rules.md', '.maestrokit/steps/mk-tester.md'] as const;
 
 /** Frontmatter of a markdown text parsed as YAML ({} when there is none). */
 export function parsedFrontmatter(text: string): Record<string, unknown> {

@@ -8,17 +8,22 @@ import { MaestroError } from '../../src/core/errors.js';
 import { InstallRecordSchema } from '../../src/core/schemas/record.js';
 import {
   AGENTS_CLOSE, AGENTS_OPEN, agentsBlockBody, ALWAYS_PREFIXES, bodyOf, CLAUDE_DONE_LINE, CODEX_DONE_LINE, CODEX_RULES_REL,
-  COMMAND_REF, commandsToCodex, count, expectedCodexSkills, EXPO_PREFIXES, flowNames, FLUTTER_PREFIXES, initAgents,
-  initAgentsRejects, MK_RULES_DESCRIPTION, parsedFrontmatter, prefixRulePatterns, RN_PREFIXES, sourceDescription, TRACKED_NOTE,
+  COMMAND_REF, commandsToCodex, count, expectedCodexSkills, flowNames, initAgents,
+  initAgentsRejects, MK_RULES_DESCRIPTION, parsedFrontmatter, prefixRulePatterns, sourceDescription, TRACKED_NOTE,
 } from '../helpers/codex.js';
 import { expectedInstall, sourceSkills } from '../helpers/content.js';
 import { gitExcludePath, gitStatus } from '../helpers/git.js';
 import { setupProject, type ProjectSetup, type SetupOptions } from '../helpers/project.js';
 import { FLUTTER_APP_PUBSPEC, MAIN_DART } from '../helpers/pubspec.js';
 import { exists, listTree, readJson, removeDir, REPO_ROOT, type FixtureName } from '../helpers/temp.js';
-import { excludeBlock, projectState } from '../helpers/update.js';
+import { addSkills, excludeBlock, projectState } from '../helpers/update.js';
 
 // Codex support — `init --agent codex|both` (BR1–BR7; AC1–AC6).
+// Changed for git-required init (BR2, BR3): init installs the flows only (no stack skill, no seeded command); stack skills come
+// from the learn step / `skills add` (here: `addSkills` after init); the learn step's hint follows the Done line.
+
+/** Stack skills the learn step suggests for RN bare; added after init where a test needs a stack skill. */
+const RN_BARE_SKILLS = ['rn-core', 'rn-testing', 'ts-core'];
 
 let savedCeiling: string | undefined;
 beforeAll(() => {
@@ -87,10 +92,10 @@ describe('init --agent: record (AC1, BR1)', () => {
 });
 
 describe('init --agent codex: layout (AC2, BR2)', () => {
-  it('AC2: RN bare → every expected .agents/skills/<name>/ with SKILL.md + agents/openai.yaml; nothing under .claude/', async () => {
+  it('AC2: RN bare → every expected .agents/skills/<name>/ (the flows only) with SKILL.md + agents/openai.yaml; nothing under .claude/', async () => {
     const s = await project('bare');
     await initAgents(s.projectDir, ['codex']);
-    const expected = await expectedCodexSkills('bare');
+    const expected = await expectedCodexSkills();
     expect(expected).not.toContain('mk-ask');
     expect(await codexSkillDirs(s.projectDir)).toEqual(expected);
     for (const name of expected) {
@@ -103,7 +108,8 @@ describe('init --agent codex: layout (AC2, BR2)', () => {
   it('AC2: every agents/openai.yaml sets policy.allow_implicit_invocation: false', async () => {
     const s = await project('bare');
     await initAgents(s.projectDir, ['codex']);
-    for (const name of await expectedCodexSkills('bare')) {
+    await addSkills(s.projectDir, RN_BARE_SKILLS); // Changed for git-required init: stack skills added after init
+    for (const name of await expectedCodexSkills(RN_BARE_SKILLS)) {
       const yaml = parse(await text(s.projectDir, `.agents/skills/${name}/agents/openai.yaml`)) as { policy?: { allow_implicit_invocation?: unknown } };
       expect(yaml.policy?.allow_implicit_invocation, name).toBe(false);
     }
@@ -112,11 +118,12 @@ describe('init --agent codex: layout (AC2, BR2)', () => {
   it('AC2: SKILL.md frontmatter is name + description only; name = folder; description from the source', async () => {
     const s = await project('bare');
     await initAgents(s.projectDir, ['codex']);
+    await addSkills(s.projectDir, RN_BARE_SKILLS); // Changed for git-required init: stack skills added after init
     const sources = new Map<string, string>();
     for (const flow of await flowNames()) sources.set(flow, `commands/${flow}.md`);
     for (const sk of await sourceSkills()) sources.set(sk.name, `${sk.dir}/SKILL.md`);
     sources.set('mk-tester', 'agents/tester/mk-tester.md');
-    for (const name of await expectedCodexSkills('bare')) {
+    for (const name of await expectedCodexSkills(RN_BARE_SKILLS)) {
       const fm = parsedFrontmatter(await text(s.projectDir, `.agents/skills/${name}/SKILL.md`));
       expect(Object.keys(fm).sort(), name).toEqual(['description', 'name']);
       expect(fm.name, name).toBe(name);
@@ -130,11 +137,13 @@ describe('init --agent codex: layout (AC2, BR2)', () => {
     }
   });
 
-  it('AC2: skill references/ are copied byte for byte; flow, mk-rules and mk-tester skills hold only SKILL.md + agents/openai.yaml', async () => {
+  it('AC2: skill references/ are copied byte for byte; flow skills hold only SKILL.md + agents/openai.yaml', async () => {
     const s = await project('bare');
     await initAgents(s.projectDir, ['codex']);
+    await addSkills(s.projectDir, RN_BARE_SKILLS); // Changed for git-required init: stack skills added after init
     const byName = new Map((await sourceSkills()).map((sk) => [sk.name, sk]));
-    for (const name of await expectedCodexSkills('bare')) {
+    expect(await codexSkillDirs(s.projectDir)).toEqual(await expectedCodexSkills(RN_BARE_SKILLS));
+    for (const name of await expectedCodexSkills(RN_BARE_SKILLS)) {
       const dest = abs(s.projectDir, `.agents/skills/${name}`);
       const src = byName.get(name);
       if (src === undefined) {
@@ -181,13 +190,14 @@ describe('init --agent codex: text (AC3, BR3)', () => {
     const s = await project('bare');
     await initAgents(s.projectDir, ['codex']);
     const flows = await flowNames();
-    expect(flows).toEqual(['mk-feat', 'mk-feat-notest', 'mk-fix', 'mk-fix-notest', 'mk-learn']);
+    expect(flows).toEqual(['mk-feat', 'mk-feat-notest', 'mk-fix', 'mk-fix-notest', 'mk-learn-deep', 'mk-learn-shallow']);
     for (const flow of flows) {
       const body = bodyOf(await text(s.projectDir, `.agents/skills/${flow}/SKILL.md`));
       const input = body.indexOf('Input:');
       expect(input, flow).toBeGreaterThan(0);
       const block = body.slice(0, input);
-      for (const needle of ['mk-rules', 'generic subagent', 'no conversation history', '⚠ tester not independent', 'You are mk-tester: read `.agents/skills/mk-tester/SKILL.md`']) {
+      // Changed for step skills out (BR2): the tester brief is the step file .maestrokit/steps/mk-tester.md.
+      for (const needle of ['mk-rules', 'generic subagent', 'no conversation history', '⚠ tester not independent', 'You are mk-tester: read `.maestrokit/steps/mk-tester.md`']) {
         expect(block, `${flow}: ${needle}`).toContain(needle);
       }
     }
@@ -209,17 +219,15 @@ describe('init --agent codex: AGENTS.md (AC4, BR4)', () => {
 describe('init --agent codex: command rules (AC5, BR5)', () => {
   const patterns = async (s: ProjectSetup): Promise<string[]> => prefixRulePatterns(await text(s.projectDir, CODEX_RULES_REL)).map((p) => p.join(' ')).sort();
 
-  it('AC5: Expo → .codex/rules/maestrokit.rules has a prefix_rule per allow prefix (always + RN + Expo); recorded', async () => {
-    const s = await project('expo');
+  // Changed for git-required init (BR2): no seeded command → the always prefixes only, for every project kind.
+  it.each([
+    ['RN Expo', () => project('expo')],
+    ['Flutter app', flutterProject],
+  ])('AC5: %s → .codex/rules/maestrokit.rules has a prefix_rule per always prefix only; recorded', async (_label, make) => {
+    const s = await make();
     await initAgents(s.projectDir, ['codex']);
-    expect(await patterns(s)).toEqual([...ALWAYS_PREFIXES, ...RN_PREFIXES, ...EXPO_PREFIXES].sort());
+    expect(await patterns(s)).toEqual([...ALWAYS_PREFIXES].sort());
     expect((await readRecord(s.projectDir)).files.map((f) => f.path)).toContain(CODEX_RULES_REL);
-  });
-
-  it('AC5: Flutter app → always + Flutter prefixes', async () => {
-    const s = await flutterProject();
-    await initAgents(s.projectDir, ['codex']);
-    expect(await patterns(s)).toEqual([...ALWAYS_PREFIXES, ...FLUTTER_PREFIXES].sort());
   });
 });
 
@@ -228,7 +236,7 @@ describe('init --agent codex|both: exclude and output (AC6, BR6, BR7)', () => {
     const s = await project('bare');
     await initAgents(s.projectDir, ['codex']);
     const entries = (await readRecord(s.projectDir)).excludeEntries ?? [];
-    for (const name of await expectedCodexSkills('bare')) expect(entries, name).toContain(`/.agents/skills/${name}/`);
+    for (const name of await expectedCodexSkills()) expect(entries, name).toContain(`/.agents/skills/${name}/`);
     expect(entries).toContain(`/${CODEX_RULES_REL}`);
     expect(entries).toContain('/AGENTS.md');
     expect(excludeBlock(await readFile(await gitExcludePath(s.projectDir), 'utf8')).filter((l) => l.trim() !== '')).toEqual(entries);
@@ -243,24 +251,27 @@ describe('init --agent codex|both: exclude and output (AC6, BR6, BR7)', () => {
     expect(await gitStatus(s.repoDir)).toEqual([' M AGENTS.md']);
   });
 
-  it('AC6: codex → one Codex counts line, no Claude line, the Codex Done line last', async () => {
+  // Changed for git-required init (BR3): the learn step's hint follows the Done line (no longer last).
+  it('AC6: codex → one Codex counts line, no Claude line, the Codex Done line before the learn hint', async () => {
     const s = await project('bare');
     const { out } = await initAgents(s.projectDir, ['codex']);
     const ls = lines(out.stdout());
-    const n = (await expectedCodexSkills('bare')).length;
+    const n = (await expectedCodexSkills()).length;
     expect(ls.map((l) => l.trim())).toContain(`Codex: ${n} skills · 1 rules file`);
     expect(ls.some((l) => l.trim().startsWith('Claude Code:'))).toBe(false);
     expect(out.stdout()).not.toContain(CLAUDE_DONE_LINE);
-    expect(ls.at(-1)).toBe(CODEX_DONE_LINE);
+    const done = ls.indexOf(CODEX_DONE_LINE);
+    expect(done).toBeGreaterThanOrEqual(0);
+    expect(ls.slice(done + 1).join('\n')).toContain('$mk-learn-shallow');
   });
 
   it('AC6: both → both trees installed, a counts line and a Done line per agent; git status clean', async () => {
     const s = await project('bare');
     const { out } = await initAgents(s.projectDir, ['claude', 'codex']);
-    const expected = await expectedInstall('bare');
+    const expected = await expectedInstall();
     expect((await fileNames(abs(s.projectDir, '.claude/commands'))).map((f) => `.claude/commands/${f}`)).toEqual(expected.commands);
     expect(await dirNames(abs(s.projectDir, '.claude/skills'))).toEqual(expected.skills);
-    const codex = await expectedCodexSkills('bare');
+    const codex = await expectedCodexSkills();
     expect(await codexSkillDirs(s.projectDir)).toEqual(codex);
     const ls = lines(out.stdout()).map((l) => l.trim());
     const claudeCounts = `${word(expected.commands.length, 'command')} · ${word(expected.agents.length, 'agent')} · ${word(expected.skills.length, 'skill')} · ${word(expected.rules.length, 'rule')}`;
@@ -271,14 +282,5 @@ describe('init --agent codex|both: exclude and output (AC6, BR6, BR7)', () => {
     expect(await gitStatus(s.repoDir)).toEqual([]);
   });
 
-  it('AC6: codex only, 20 source files → the learn hint names $mk-learn, after the Codex Done line', async () => {
-    const files: Record<string, string> = {};
-    for (let i = 0; i < 19; i++) files[`src/features/f${String(i)}.ts`] = `export const f${String(i)} = ${String(i)};\n`;
-    const s = await project('bare', { files });
-    const { out } = await initAgents(s.projectDir, ['codex']);
-    const ls = lines(out.stdout());
-    expect(ls.at(-2)).toBe(CODEX_DONE_LINE);
-    expect(ls.at(-1)).toContain('$mk-learn');
-    expect(out.stdout()).not.toContain('/mk-learn');
-  });
+  // Removed for git-required init (BR3): "codex only, 20 source files → the learn hint" — replaced by the learn step (init-git-learn.test.ts AC3).
 });

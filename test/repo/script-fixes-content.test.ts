@@ -49,9 +49,9 @@ describe('mk-feat step 0 says the baseline is reused (script-fixes BR7, AC10)', 
 });
 
 // Internal twin exists only in the private repo: skipped in the public copy.
-describe.skipIf(!hasRepoFile('.claude/skills/knowledge/SKILL.md'))('internal knowledge twin (script-fixes BR7, AC10)', () => {
+describe.skipIf(!hasRepoFile('.claude/commands/feat.md'))('internal knowledge twin (script-fixes BR7, AC10)', () => {
   it('AC10: Lookup starts with `stale` + the modules the task touches, on docs/dev/knowledge', async () => {
-    const lookup = section(await read('.claude/skills/knowledge/SKILL.md'), 'Lookup');
+    const lookup = section(await read('docs/dev/steps/knowledge/SKILL.md'), 'Lookup');
     expect(lookup).toMatch(/node dist\/cli\.js stale[^\n`]*<modules the task touches>/);
     expect(lookup).toContain('--knowledge docs/dev/knowledge');
   });

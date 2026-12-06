@@ -63,10 +63,12 @@ describe('npm pack contents (AC3, BR2)', () => {
       'package.json', 'README.md', 'LICENSE', 'THIRD_PARTY.md', 'dist/cli.js', 'dist/main.js',
       'commands/mk-feat.md', 'commands/mk-feat-notest.md', 'agents/tester/mk-tester.md',
       'agents/tester/skills/mk-test/SKILL.md', 'rules/mk-rules.md', 'rules/mk-ask.md', 'shared/mk-plan/references/structure-expo.md',
-      'tech/frameworks/react-native/stack.yaml',
+      'tech/frameworks/react-native/rn-core/SKILL.md',
     ]) {
       expect(files, required).toContain(required);
     }
+    // Changed for git-required init (stack profiles removed): stack profiles are no longer shipped.
+    expect(files.filter((f) => f.endsWith('/stack.yaml')), 'stack.yaml').toEqual([]);
     const forbidden = ['.claude/', 'docs/', 'fixtures/', 'evals/', 'src/', 'test/', '.github/', '.changeset/', 'scripts/', 'node_modules/'];
     for (const prefix of forbidden) {
       expect(files.filter((f) => f.startsWith(prefix)), prefix).toEqual([]);

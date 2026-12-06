@@ -3,7 +3,7 @@ name: mk-test
 description: mk-tester's process in /mk-feat and /mk-fix — step 3 writes failing tests from every acceptance criterion, step 5 runs verify and reviews the diff against the AC, with F* findings in test-report.md.
 kind: role
 tier: 1
-version: 1.5.0
+version: 1.6.0
 ---
 
 # mk-test
@@ -11,7 +11,7 @@ version: 1.5.0
 ## Step 3 · write tests
 Read `requirements.md` and `plan.md` (Files, Interfaces, Errors and states) only — never code that does not exist yet.
 - Per AC pick the level: **unit** (pure logic) · **component / widget** (render, find by role or text, tap, assert what the user sees) · mock only at the edges (network, native modules, storage). Stack details (helpers, file names, suppressions to avoid): the project's testing skill.
-- **At least 1, at most 7 test cases per AC.** One case = one `it` / `test`, or one row of an `it.each` / `test.each` table (Dart: one `test` / `testWidgets`). Order: the main path, then the edge cases the BR names, then other edges (empty, invalid, error, loading, no permission, platform branches) only while under the limit.
+- **At least 1, at most 7 test cases per AC.** One case = one `it` / `test`, or one row of an `it.each` / `test.each` table (or one test function of the project's framework). Order: the main path, then the edge cases the BR names, then other edges (empty, invalid, error, loading, no permission, platform branches) only while under the limit.
 - Put tests where `structure.md` says (default: the testing skill's convention). Name: `it('AC3: shows an error when …')`.
 - Run them (the project's test script with the file paths, `tail -n 15`): each must fail because the feature is missing, not because of a typo or a broken import of existing code.
 - `test-report.md` §Written: table `AC | test file › name | level | cases`, total cases on the run line, plus mocks and fixtures added. Every AC has a row.

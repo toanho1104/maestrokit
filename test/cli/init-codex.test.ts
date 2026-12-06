@@ -24,7 +24,6 @@ async function env(s: ProjectSetup): Promise<Record<string, string>> {
   return { HOME: home, USERPROFILE: home, GIT_CEILING_DIRECTORIES: s.root };
 }
 const noGit = (rel: string): boolean => rel.split('/').includes('.git');
-const lastLine = (t: string): string => t.replace(/\r\n/g, '\n').trimEnd().split('\n').at(-1) ?? '';
 const agentsOf = async (dir: string): Promise<string[]> =>
   ((JSON.parse(await readFile(path.join(dir, '.maestrokit', 'install.json'), 'utf8')) as { agents?: string[] }).agents ?? ['claude']);
 
@@ -34,18 +33,23 @@ describe('maestrokit init --agent (CLI, AC1)', () => {
     const before = await snapshotTree(s.root, { skip: noGit });
     const r = await runCli(['init', '--agent', 'bad'], { cwd: s.projectDir, env: await env(s) });
     expect(r.exitCode).toBe(2);
-    expect(r.stderr).toContain('--agent must be claude, codex or both');
+    // Changed for Antigravity support (AC7): the usage message lists antigravity and comma lists.
+    // Changed for Cursor support (AC7): the usage message lists cursor.
+    expect(r.stderr).toContain('--agent must be claude, codex, antigravity, cursor or both');
     expect(await snapshotTree(s.root, { skip: noGit })).toEqual(before);
   });
 
-  it('AC1: --agent codex (no TTY) → exit 0, Codex skills, no .claude/, record agents codex, the Codex Done line last', async () => {
+  // Changed for git-required init (TEST-DISPUTE D2): the skip learn hint (2 lines) now follows the Done line.
+  it('AC1: --agent codex (no TTY) → exit 0, Codex skills, no .claude/, record agents codex, the Codex Done line before the learn hint', async () => {
     const s = await project();
     const r = await runCli(['init', '--agent', 'codex'], { cwd: s.projectDir, env: await env(s) });
     expect(r.exitCode, r.stderr).toBe(0);
     expect(await exists(path.join(s.projectDir, '.agents', 'skills', 'mk-feat', 'SKILL.md'))).toBe(true);
     expect(await exists(path.join(s.projectDir, '.claude'))).toBe(false);
     expect(await agentsOf(s.projectDir)).toEqual(['codex']);
-    expect(lastLine(r.stdout)).toBe(CODEX_DONE_LINE);
+    const lines = r.stdout.replace(/\r\n/g, '\n').trimEnd().split('\n');
+    expect(lines.at(-3)).toBe(CODEX_DONE_LINE);
+    expect(lines.slice(-2).join('\n')).toContain('$mk-learn-shallow');
   });
 
   it('AC1: no flag and no TTY → Claude Code only, no question asked', async () => {

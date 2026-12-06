@@ -5,11 +5,11 @@ import os from 'node:os';
 import path from 'node:path';
 import { execa } from 'execa';
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
-import { parse } from 'yaml';
 import { commonChoices, planStructureItem, sourceSkills } from '../helpers/content.js';
 import { FLUTTER_APP_PUBSPEC, MAIN_DART } from '../helpers/pubspec.js';
 import { installedSkillMdMismatches } from '../helpers/skill-md.js';
 import { initIn, setupProject } from '../helpers/project.js';
+import { addSkills } from '../helpers/update.js';
 import { exists, hasRepoFile, removeDir, REPO_ROOT } from '../helpers/temp.js';
 
 const DART_CORE = 'tech/languages/dart/dart-core/SKILL.md';
@@ -204,26 +204,21 @@ describe('flutter-testing (BR3)', () => {
 });
 
 describe('mk-plan Flutter branches (BR4)', () => {
-  it('AC4: library check reads pubspec.yaml dependencies / dev_dependencies', async () => {
+  // Changed in stack-free core (AC7, BR6): the library check names the project's manifest(s), not pubspec.yaml / package.json.
+  it('AC4: library check reads the manifest dependencies / dev dependencies', async () => {
     const step = section(await read(MK_PLAN), 'Library choices');
-    expect(step).toContain('pubspec.yaml');
-    expect(step).toContain('dev_dependencies');
+    expect(step).toMatch(/project's manifest/i);
+    expect(step).toMatch(/dev dependencies/i);
   });
 
-  // The install commands moved from mk-plan to the Flutter profile (`commands.install`, `commands.install_dev`).
-  it('AC4: install command `flutter pub add` (dev: `--dev`) after gate ②, in mk-plan or the Flutter profile', async () => {
+  // Removed for git-required init (stack profiles removed): "install command `flutter pub add` … in mk-plan or the Flutter profile" — the profile is
+  // deleted; the install command comes from config.yml `commands.install`.
+
+  // Changed in stack-free core (AC7, BR6): neutral wording — the installed package's types or source for the locked version.
+  it('AC4: library APIs come from the installed package for the locked version', async () => {
     const text = await read(MK_PLAN);
-    if (text.includes('flutter pub add')) {
-      expect(text).toContain('flutter pub add --dev');
-      return;
-    }
-    const c = (parse(await read('tech/frameworks/flutter/stack.yaml')) as { commands: Record<string, unknown> }).commands;
-    expect(c.install).toBe('flutter pub add {pkg}');
-    expect(c.install_dev).toBe('flutter pub add --dev {pkg}');
-  });
-
-  it('AC4: library APIs come from the locked version (pubspec.lock)', async () => {
-    expect(await read(MK_PLAN)).toContain('pubspec.lock');
+    expect(text).toMatch(/installed package's types or source/i);
+    expect(text).toMatch(/locked version/i);
   });
 
   it('AC4: structure count covers `lib test` and the Flutter template', async () => {
@@ -232,13 +227,12 @@ describe('mk-plan Flutter branches (BR4)', () => {
     expect(step).toContain('structure-flutter.md');
   });
 
-  // Test-runner detection may move to `.maestrokit/stack.yaml` `test_detect`; then the profiles carry the names.
-  it('AC4: test setup check names flutter_test (Flutter) next to jest (RN), in mk-plan or via test_detect', async () => {
+  // Changed in stack-free core (AC7, BR6): mk-plan's check is neutral; flutter_test / jest stay in the profiles' test_detect.
+  // Changed for git-required init (stack profiles removed): the profiles are deleted, so only the mk-plan part is checked.
+  it('AC4: test setup check is neutral in mk-plan', async () => {
     const step = section(await read(MK_PLAN), 'Test setup');
-    if (step.includes('flutter_test') && step.includes('jest')) return;
-    expect(step).toContain('test_detect');
-    expect(JSON.stringify((parse(await read('tech/frameworks/flutter/stack.yaml')) as { test_detect: unknown }).test_detect)).toContain('flutter_test');
-    expect(JSON.stringify((parse(await read('tech/frameworks/react-native/stack.yaml')) as { test_detect: unknown }).test_detect)).toContain('jest');
+    expect(step).toMatch(/`test` command in `\.maestrokit\/config\.yml`/);
+    expect(step).toMatch(/test framework in the manifest/i);
   });
 
   it('AC4: references/structure-flutter.md exists', async () => {
@@ -282,16 +276,19 @@ describe('mk-rules R1 / R6 (BR5)', () => {
     expect(r6).toMatch(/sign/i);
   });
 
-  it('AC5: R1 library API source names pub packages too', async () => {
-    expect(await ruleLine('R1')).toMatch(/pub\b|pub\.dev|pub cache/);
+  // Changed in stack-free core (AC7, BR6): R1 covers every ecosystem with one neutral source.
+  it('AC5: R1 library API source is the installed package for the locked version, or its docs', async () => {
+    const line = await ruleLine('R1');
+    expect(line).toMatch(/installed package's types or source/i);
+    expect(line).toMatch(/locked version/i);
+    expect(line).toMatch(/docs/i);
   });
 });
 
 describe('tester and notest name the stack testing skill (BR6)', () => {
-  it.each([[MK_TESTER], [MK_FEAT_NOTEST]])('AC6: %s names rn-testing and flutter-testing', async (rel) => {
-    const text = await read(rel);
-    expect(text).toContain('rn-testing');
-    expect(text).toContain('flutter-testing');
+  // Changed in stack-free core (AC7, BR6): the testing skill is named by pattern, not per stack.
+  it.each([[MK_TESTER], [MK_FEAT_NOTEST]])('AC6: %s names the testing skill by its `*-testing` pattern', async (rel) => {
+    expect(await read(rel)).toContain('*-testing');
   });
 });
 
@@ -376,7 +373,7 @@ describe('README and overview (BR8)', () => {
   });
 });
 
-describe('init installs the new Flutter content (AC9)', () => {
+describe('init + skills add install the new Flutter content (AC9)', () => {
   let savedCeiling: string | undefined;
   beforeAll(() => {
     savedCeiling = process.env.GIT_CEILING_DIRECTORIES;
@@ -394,6 +391,8 @@ describe('init installs the new Flutter content (AC9)', () => {
     const s = await setupProject('no-manifest', { files: { 'pubspec.yaml': FLUTTER_APP_PUBSPEC, 'lib/main.dart': MAIN_DART } });
     cleanup.push(s.root);
     await initIn(s.projectDir);
+    // Changed for git-required init (BR2): init installs no Flutter skill; they are added as the learn step / `skills add` do.
+    await addSkills(s.projectDir, ['dart-core', 'flutter-core', 'flutter-testing']);
     return s.projectDir;
   };
   const installed = (dir: string, ...parts: string[]): Promise<string> =>
@@ -413,6 +412,8 @@ describe('init installs the new Flutter content (AC9)', () => {
 
   it('AC9: installs mk-plan with references/structure-flutter.md', async () => {
     const dir = await flutterApp();
-    expect(await installed(dir, 'mk-plan', 'references', 'structure-flutter.md')).toBe(await read(STRUCTURE_FLUTTER));
+    // Changed for step skills out (BR1): mk-plan is a step skill under .maestrokit/steps/.
+    const step = await readFile(path.join(dir, '.maestrokit', 'steps', 'mk-plan', 'references', 'structure-flutter.md'), 'utf8');
+    expect(step.replace(/\r\n/g, '\n')).toBe(await read(STRUCTURE_FLUTTER));
   });
 });

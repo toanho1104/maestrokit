@@ -3,16 +3,14 @@ import path from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import { expectedInstall } from '../helpers/content.js';
 import { gitStatus } from '../helpers/git.js';
-import {
-  DART_PUBSPEC, DART_STACK_SKILLS, FLUTTER_APP_PUBSPEC, FLUTTER_CORE_SKILLS, FLUTTER_PLUGIN_PUBSPEC, INVALID_PUBSPEC_HINT,
-  INVALID_PUBSPEC_MESSAGE, INVALID_YAML_PUBSPEC, MAIN_DART, OLD_PUBSPEC_WARNINGS, PLUGIN_STACK_SKILLS, PUBSPEC_WARNINGS,
-} from '../helpers/pubspec.js';
+import { INVALID_PUBSPEC_HINT, INVALID_PUBSPEC_MESSAGE, INVALID_YAML_PUBSPEC, MAIN_DART } from '../helpers/pubspec.js';
 import { setupProject, type ProjectSetup, type SetupOptions } from '../helpers/setup.js';
 import { ANSI_ESCAPE, runCli } from '../helpers/run-cli.js';
 import { exists, listTree, makeTempDir, removeDir, snapshotTree, type FixtureName } from '../helpers/temp.js';
 
-const DONE_LINE = 'Done. Type `/mk-feat <description>` to start.'; // last line of a successful init
-const NO_GIT_WARNING = 'not a git repository — files are not hidden from git';
+// Changed for git-required init (BR3): the learn step's lines (Skip: the "later" hint) follow the Done line, so it is no longer last.
+const DONE_LINE = 'Done. Type `/mk-feat <description>` to start.';
+const doneLine = (text: string): boolean => text.replace(/\r\n/g, '\n').split('\n').includes(DONE_LINE);
 
 const cleanup: string[] = [];
 afterEach(async () => {
@@ -33,54 +31,42 @@ async function home(): Promise<Record<string, string>> {
 async function env(s: ProjectSetup): Promise<Record<string, string>> {
   return { ...(await home()), GIT_CEILING_DIRECTORIES: s.root };
 }
-const lastLine = (text: string): string => text.replace(/\r\n/g, '\n').trimEnd().split('\n').at(-1) ?? '';
 const noGit = (rel: string): boolean => rel.split('/').includes('.git');
 
 describe('maestrokit init — success (CLI)', () => {
-  it('AC1/AC12: bare RN repo → exit 0, stdout names stack + variant and counts, ends with the DONE_LINE (AC6/AC7 init-polish)', async () => {
+  // Changed for git-required init (BR2): no stack line (no "React Native (bare)"); the Done line is no longer last.
+  it('AC1/AC12: bare RN repo → exit 0, stdout has the counts and the DONE_LINE, no "Stack:" line (AC6/AC7 init-polish)', async () => {
     const s = await project('bare');
     const e = await env(s);
     const r = await runCli(['init'], { cwd: s.projectDir, env: e });
     expect(r.exitCode, r.stderr).toBe(0);
-    expect(r.stdout).toMatch(/react[ -]?native/i);
-    expect(r.stdout).toMatch(/bare/i);
-    const expected = await expectedInstall('bare');
+    expect(r.stdout).not.toContain('Stack:');
+    const expected = await expectedInstall();
     const word = (n: number, w: string): string => `${n} ${w}${n === 1 ? '' : 's'}`; // AC6 (BR5): singular for 1
     expect(r.stdout).toContain(
       `${word(expected.commands.length, 'command')} · ${word(expected.agents.length, 'agent')} · ${word(expected.skills.length, 'skill')} · ${word(expected.rules.length, 'rule')}`,
     );
-    expect(lastLine(r.stdout)).toBe(DONE_LINE);
+    expect(doneLine(r.stdout)).toBe(true);
     expect(await listTree(e.HOME ?? '')).toEqual([]);
   });
 
-  it('AC2: Expo repo → stdout names the expo variant', async () => {
-    const s = await project('expo');
-    const r = await runCli(['init'], { cwd: s.projectDir, env: await env(s) });
-    expect(r.exitCode, r.stderr).toBe(0);
-    expect(r.stdout).toMatch(/expo/i);
-    expect(lastLine(r.stdout)).toBe(DONE_LINE);
-  });
+  // Removed for git-required init (BR2): "Expo repo → stdout names the expo variant" — no stack line.
 
-  it.each([['node-only'], ['no-manifest']] as const)('AC3/AC4: %s → exit 0, warning on stderr only, common part installed', async (fixture) => {
+  // Changed for git-required init (BR1, BR2): no "no stack" warning any more — any git folder installs silently.
+  it.each([['node-only'], ['no-manifest']] as const)('AC3/AC4: %s → exit 0, no warning, common part installed', async (fixture) => {
     const s = await project(fixture);
     const r = await runCli(['init'], { cwd: s.projectDir, env: await env(s) });
     expect(r.exitCode, r.stderr).toBe(0);
-    expect(r.stderr.trim()).not.toBe('');
-    expect(lastLine(r.stdout)).toBe(DONE_LINE);
-    const skills = (await readdir(path.join(s.projectDir, '.claude', 'skills'))).sort();
-    expect(skills).toEqual((await expectedInstall(null)).skills);
+    expect(r.stderr).toBe('');
+    expect(doneLine(r.stdout)).toBe(true);
+    // Changed for step skills out (BR4): no stack → no skill at all, so .claude/skills/ may not exist.
+    const skillsDir = path.join(s.projectDir, '.claude', 'skills');
+    const skills = (await exists(skillsDir)) ? (await readdir(skillsDir)).sort() : [];
+    expect(skills).toEqual((await expectedInstall()).skills);
     expect(await exists(path.join(s.projectDir, '.maestrokit', 'stack.yaml'))).toBe(false);
   });
 
-  it('AC5/AC12: no git → exit 0, the not-a-git-repository warning on stderr and not on stdout', async () => {
-    const s = await project('bare', { git: false });
-    const r = await runCli(['init'], { cwd: s.projectDir, env: await env(s) });
-    expect(r.exitCode, r.stderr).toBe(0);
-    expect(r.stderr).toContain(NO_GIT_WARNING);
-    expect(r.stdout).not.toContain('not a git repository');
-    expect(lastLine(r.stdout)).toBe(DONE_LINE);
-    expect(await exists(path.join(s.repoDir, '.git'))).toBe(false);
-  });
+  // Removed for git-required init (BR1): "no git → exit 0 with a warning" — init now exits 1 (test/cli/init-learn.test.ts AC1).
 
   it('AC12: a git RN project prints no warning at all', async () => {
     const s = await project('bare');
@@ -90,7 +76,7 @@ describe('maestrokit init — success (CLI)', () => {
   });
 
   it('AC12: no ANSI codes when piped, even without NO_COLOR', async () => {
-    const s = await project('node-only', { git: false });
+    const s = await project('node-only'); // Changed for git-required init (BR1): init needs git
     const r = await runCli(['init'], {
       cwd: s.projectDir,
       env: { ...(await env(s)), NO_COLOR: undefined, FORCE_COLOR: undefined, CI: undefined },
@@ -165,49 +151,11 @@ describe('maestrokit init — usage (CLI, AC13)', () => {
 });
 
 // Flutter init — CLI behavior (stdout summary, stderr warnings, exit codes)
+// Changed for git-required init (BR2): no stack detection — the Flutter app / plugin / Dart package / empty folder / RN+Flutter cases
+// (stack line, stack skills, warnings) were removed; a pubspec project installs like any other (init-git-learn.test.ts AC2).
 describe('maestrokit init — Flutter (CLI)', () => {
   const flutterProject = (pubspec: string): Promise<ProjectSetup> =>
     project('no-manifest', { files: { 'pubspec.yaml': pubspec, 'lib/main.dart': MAIN_DART } });
-
-  it('AC1: Flutter app → exit 0, stdout "Stack: Flutter (app)", no warning, Flutter skills installed, git clean', async () => {
-    const s = await flutterProject(FLUTTER_APP_PUBSPEC);
-    const r = await runCli(['init'], { cwd: s.projectDir, env: await env(s) });
-    expect(r.exitCode, r.stderr).toBe(0);
-    expect(r.stdout).toContain('Stack: Flutter (app)');
-    expect(r.stderr).toBe('');
-    expect(lastLine(r.stdout)).toBe(DONE_LINE);
-    const skills = (await readdir(path.join(s.projectDir, '.claude', 'skills'))).sort();
-    for (const n of FLUTTER_CORE_SKILLS) expect(skills, n).toContain(n);
-    expect(await gitStatus(s.repoDir)).toEqual([]);
-  });
-
-  // Changed in Dart package / Flutter plugin support (BR1–BR4): pure Dart and plugins now get a stack, a label and a new warning.
-  it.each([
-    ['AC3: pure Dart pubspec', DART_PUBSPEC, 'Stack: Dart (package)', PUBSPEC_WARNINGS.dart, DART_STACK_SKILLS],
-    ['AC3: empty pubspec', '', 'Stack: Dart (package)', PUBSPEC_WARNINGS.dart, DART_STACK_SKILLS],
-    ['AC1: Flutter plugin pubspec', FLUTTER_PLUGIN_PUBSPEC, 'Stack: Flutter (plugin)', PUBSPEC_WARNINGS.plugin, PLUGIN_STACK_SKILLS],
-  ] as const)('%s → exit 0, stdout names the stack, its warning on stderr only, its stack skills', async (_label, pubspec, stackLine, warning, stackSkills) => {
-    const s = await flutterProject(pubspec);
-    const r = await runCli(['init'], { cwd: s.projectDir, env: await env(s) });
-    expect(r.exitCode, r.stderr).toBe(0);
-    expect(r.stdout).toContain(stackLine);
-    expect(r.stderr).toContain(warning);
-    expect(r.stdout).not.toContain(warning);
-    for (const old of OLD_PUBSPEC_WARNINGS) expect(r.stderr, old).not.toContain(old);
-    expect(lastLine(r.stdout)).toBe(DONE_LINE);
-    const skills = (await readdir(path.join(s.projectDir, '.claude', 'skills'))).sort();
-    expect(skills).toEqual([...new Set([...(await expectedInstall(null)).skills, ...stackSkills])].sort());
-    expect(await exists(path.join(s.projectDir, '.maestrokit', 'stack.yaml'))).toBe(true);
-    expect(await gitStatus(s.repoDir)).toEqual([]);
-  });
-
-  it('AC5: empty folder → exit 0, the combined warning on stderr', async () => {
-    const s = await project('no-manifest');
-    const r = await runCli(['init'], { cwd: s.projectDir, env: await env(s) });
-    expect(r.exitCode, r.stderr).toBe(0);
-    expect(r.stderr).toContain(PUBSPEC_WARNINGS.none);
-    expect(r.stdout).not.toContain(PUBSPEC_WARNINGS.none);
-  });
 
   it('AC6: invalid pubspec.yaml → exit 1, message and hint on stderr, nothing written', async () => {
     const s = await flutterProject(INVALID_YAML_PUBSPEC);
@@ -220,25 +168,20 @@ describe('maestrokit init — Flutter (CLI)', () => {
     expect(await snapshotTree(s.root, { skip: noGit })).toEqual(before);
   });
 
-  it('AC7: react-native package.json + Flutter pubspec → exit 0, stdout names React Native, not Flutter', async () => {
-    const s = await project('bare', { files: { 'pubspec.yaml': FLUTTER_APP_PUBSPEC } });
-    const r = await runCli(['init'], { cwd: s.projectDir, env: await env(s) });
-    expect(r.exitCode, r.stderr).toBe(0);
-    expect(r.stdout).toContain('Stack: React Native (bare)');
-    expect(r.stdout).not.toContain('Flutter');
-  });
 });
 
 // init allowlist — CLI behavior of the settings merge (AC4, AC8)
 describe('maestrokit init — command rules (CLI)', () => {
   const INVALID_WARNING = '.claude/settings.local.json is not valid — no command rules added';
 
-  it('AC8: Expo repo → exit 0, stdout has "  14 command rules added to .claude/settings.local.json", Done stays last', async () => {
+  // Changed in stack-free core (AC5): 6 always rules + `npx tsc`, `npx jest` from the seeded commands (no scripts in the fixture).
+  // Changed for git-required init (BR2): no seeded commands → the 6 always rules only; the Done line is no longer last.
+  it('AC8: Expo repo → exit 0, stdout has "  6 command rules added to .claude/settings.local.json" and the Done line', async () => {
     const s = await project('expo');
     const r = await runCli(['init'], { cwd: s.projectDir, env: await env(s) });
     expect(r.exitCode, r.stderr).toBe(0);
-    expect(r.stdout.replace(/\r\n/g, '\n').split('\n')).toContain('  14 command rules added to .claude/settings.local.json');
-    expect(lastLine(r.stdout)).toBe(DONE_LINE);
+    expect(r.stdout.replace(/\r\n/g, '\n').split('\n')).toContain('  6 command rules added to .claude/settings.local.json');
+    expect(doneLine(r.stdout)).toBe(true);
     expect(await gitStatus(s.repoDir)).toEqual([]);
   });
 
@@ -251,6 +194,6 @@ describe('maestrokit init — command rules (CLI)', () => {
     expect(r.stdout).not.toContain(INVALID_WARNING);
     expect(r.stdout).not.toMatch(/command rules? added/);
     expect(await readFile(path.join(s.projectDir, '.claude', 'settings.local.json'), 'utf8')).toBe(text);
-    expect(lastLine(r.stdout)).toBe(DONE_LINE);
+    expect(doneLine(r.stdout)).toBe(true);
   });
 });

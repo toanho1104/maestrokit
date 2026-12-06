@@ -3,7 +3,9 @@ name: flutter-testing
 description: How to write Flutter tests with flutter_test (widget and unit tests, finders, pumping, async, fakes and overrides, traceability). Used by mk-tester to write and check tests; the main agent reads it to understand them.
 kind: core
 tier: 2
-version: 1.1.0
+version: 1.2.0
+detect:
+  - { manifest: pubspec.yaml, sdk: flutter }
 frameworks: [flutter]
 ecosystem: pub
 libraries: [flutter_test]

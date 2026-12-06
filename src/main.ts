@@ -1,13 +1,16 @@
 import { Command, CommanderError } from 'commander';
-import { chooseAgents, runInit } from './commands/init.js';
+import { assertGitRepo, chooseAgents, runInit } from './commands/init.js';
+import { LEARN_FLAG_ERROR, parseLearnFlag, type LearnMode } from './commands/learn-step.js';
 import { runUninstall } from './commands/uninstall.js';
 import { runUpdate } from './commands/update.js';
 import { checkStructureCommand } from './commands/check-structure.js';
+import { detectCommand } from './commands/detect.js';
+import { runSkillsAdd } from './commands/skills.js';
 import { mapCommand } from './commands/map.js';
 import { staleCommand } from './commands/stale.js';
 import { whereCommand } from './commands/where.js';
 import { verifyCommand } from './commands/verify.js';
-import { AGENT_FLAG_ERROR, parseAgentFlag, type AgentId } from './core/agents.js';
+import { parseAgentFlag, type AgentId } from './core/agents.js';
 import { MaestroError } from './core/errors.js';
 import { loadPackageInfo } from './core/package.js';
 import type { PackageInfo } from './core/package.js';
@@ -67,25 +70,39 @@ export async function main(argv: readonly string[], io: Io, signal: AbortSignal)
     program
       .command('init')
       .description('install maestrokit into the current folder')
-      .option('--agent <name>', 'claude, codex (experimental) or both (default: ask in a terminal, else claude)')
-      .action(async (opts: { agent?: string }) => {
-        let agents: AgentId[] | null;
-        if (opts.agent === undefined) agents = await chooseAgents(io);
-        else {
-          agents = parseAgentFlag(opts.agent);
-          if (agents === null) {
-            io.stderr.write(`${symbols.error} ${AGENT_FLAG_ERROR}\nSee maestrokit --help\n`);
+      .option('--agent <name>', 'claude, codex, antigravity or cursor (the last three experimental), or both = claude,codex; comma-separated for several (default: ask in a terminal, else claude)')
+      .option('--learn <mode>', 'after the install: deep, shallow or skip (default: ask in a terminal, else skip)')
+      .action(async (opts: { agent?: string; learn?: string }) => {
+        let learn: LearnMode | undefined;
+        if (opts.learn !== undefined) {
+          const parsed = parseLearnFlag(opts.learn);
+          if (parsed === null) {
+            io.stderr.write(`${symbols.error} ${LEARN_FLAG_ERROR}\nSee maestrokit --help\n`);
             exitCode = EXIT_USAGE;
             return;
           }
+          learn = parsed;
         }
-        await runInit({ cwd: io.cwd, io, signal, pkg: packageInfo, agents });
+        let agents: AgentId[];
+        if (opts.agent === undefined) {
+          await assertGitRepo(io.cwd); // before the agent prompt
+          agents = await chooseAgents(io);
+        } else {
+          const parsed = parseAgentFlag(opts.agent);
+          if ('error' in parsed) {
+            io.stderr.write(`${symbols.error} ${parsed.error}\nSee maestrokit --help\n`);
+            exitCode = EXIT_USAGE;
+            return;
+          }
+          agents = parsed.agents;
+        }
+        await runInit({ cwd: io.cwd, io, signal, pkg: packageInfo, agents, ...(learn === undefined ? {} : { learn }) });
       });
     /** update / uninstall: Ctrl-C rolls back and exits 130; other errors go to reportError. */
     const interruptible = async (run: () => Promise<unknown>): Promise<number> => {
       try {
-        await run();
-        return EXIT_OK;
+        const result = await run();
+        return typeof result === 'number' ? result : EXIT_OK;
       } catch (error) {
         if (error instanceof MaestroError && error.code === 'INTERRUPTED') {
           reportError(error, io, bugsUrl);
@@ -99,7 +116,9 @@ export async function main(argv: readonly string[], io: Io, signal: AbortSignal)
       .description('move an installed project to this version of maestrokit (files you changed are kept)')
       .option('--force', 'also replace files you changed and files maestrokit did not install')
       .action(async (opts: { force?: boolean }) => {
-        exitCode = await interruptible(() => runUpdate({ cwd: io.cwd, io, signal, pkg: packageInfo, force: opts.force === true }));
+        exitCode = await interruptible(() =>
+          runUpdate({ cwd: io.cwd, io, signal, pkg: packageInfo, force: opts.force === true }),
+        );
       });
     program
       .command('uninstall')
@@ -110,11 +129,17 @@ export async function main(argv: readonly string[], io: Io, signal: AbortSignal)
       });
     program
       .command('verify')
-      .description('run the project\'s typecheck, lint and test scripts; print a compact result')
+      .description("run the project's typecheck, lint and test scripts; print a compact result")
       .option('--save-baseline', 'record the current failures; later runs fail only on new ones')
       .option('--json', 'print one JSON object')
       .action(async (opts: { json?: boolean; saveBaseline?: boolean }) => {
-        exitCode = await verifyCommand({ cwd: io.cwd, io, signal, json: opts.json === true, saveBaseline: opts.saveBaseline === true });
+        exitCode = await verifyCommand({
+          cwd: io.cwd,
+          io,
+          signal,
+          json: opts.json === true,
+          saveBaseline: opts.saveBaseline === true,
+        });
       });
     program
       .command('stale')
@@ -123,7 +148,13 @@ export async function main(argv: readonly string[], io: Io, signal: AbortSignal)
       .option('--knowledge <dir>', 'knowledge folder', '.maestrokit/knowledge')
       .option('--json', 'print one JSON object')
       .action(async (modules: string[], opts: { knowledge: string; json?: boolean }) => {
-        exitCode = await staleCommand({ cwd: io.cwd, io, knowledge: opts.knowledge, json: opts.json === true, modules });
+        exitCode = await staleCommand({
+          cwd: io.cwd,
+          io,
+          knowledge: opts.knowledge,
+          json: opts.json === true,
+          modules,
+        });
       });
     program
       .command('map')
@@ -132,7 +163,13 @@ export async function main(argv: readonly string[], io: Io, signal: AbortSignal)
       .option('--top <n>', 'also list the n most-imported files')
       .option('--json', 'print one JSON object')
       .action(async (opts: { knowledge: string; json?: boolean; top?: string }) => {
-        exitCode = await mapCommand({ cwd: io.cwd, io, knowledge: opts.knowledge, json: opts.json === true, ...(opts.top === undefined ? {} : { top: opts.top }) });
+        exitCode = await mapCommand({
+          cwd: io.cwd,
+          io,
+          knowledge: opts.knowledge,
+          json: opts.json === true,
+          ...(opts.top === undefined ? {} : { top: opts.top }),
+        });
       });
     program
       .command('where')
@@ -144,13 +181,38 @@ export async function main(argv: readonly string[], io: Io, signal: AbortSignal)
         exitCode = await whereCommand({ cwd: io.cwd, io, name, knowledge: opts.knowledge, json: opts.json === true });
       });
     program
+      .command('detect')
+      .description('list the languages and manifests of the project and suggest stack skills (needs git)')
+      .option('--json', 'print one JSON object')
+      .action(async (opts: { json?: boolean }) => {
+        exitCode = await detectCommand({ cwd: io.cwd, io, json: opts.json === true, contentRoot: packageInfo.root });
+      });
+    program
+      .command('skills')
+      .description('manage stack skills')
+      .command('add')
+      .description('install stack skills into this project (names, or --suggested for what detect suggests)')
+      .argument('[names...]', 'stack skill names, e.g. rn-core')
+      .option('--suggested', 'add every skill maestrokit detect suggests')
+      .action(async (names: string[], opts: { suggested?: boolean }) => {
+        exitCode = await interruptible(() =>
+          runSkillsAdd({ cwd: io.cwd, io, signal, pkg: packageInfo, names, suggested: opts.suggested === true }),
+        );
+      });
+    program
       .command('check-structure')
       .description('check that new files sit in a folder of structure.md')
       .argument('[files...]', 'files to check (default: new files in git)')
       .option('--knowledge <dir>', 'knowledge folder', '.maestrokit/knowledge')
       .option('--json', 'print one JSON object')
       .action(async (files: string[], opts: { knowledge: string; json?: boolean }) => {
-        exitCode = await checkStructureCommand({ cwd: io.cwd, io, files, knowledge: opts.knowledge, json: opts.json === true });
+        exitCode = await checkStructureCommand({
+          cwd: io.cwd,
+          io,
+          files,
+          knowledge: opts.knowledge,
+          json: opts.json === true,
+        });
       });
     if (argv.length === 0) {
       program.outputHelp({ error: true });

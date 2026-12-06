@@ -116,11 +116,11 @@ describe('uninstall --yes restores the project (BR6, BR8, AC8)', () => {
   it('AC8: a user file inside an installed folder keeps that folder; the tool files in it go', async () => {
     const s = await project('bare');
     await initWith(s.projectDir);
-    await writeText(abs(s.projectDir, '.claude/skills/mk-plan/my-notes.md'), 'mine\n');
+    await writeText(abs(s.projectDir, '.claude/skills/rn-core/my-notes.md'), 'mine\n');
     await writeText(abs(s.projectDir, '.claude/commands/my-cmd.md'), 'mine\n');
     await uninstallIn(s.projectDir, { yes: true });
-    expect(await readFile(abs(s.projectDir, '.claude/skills/mk-plan/my-notes.md'), 'utf8')).toBe('mine\n');
-    expect(await exists(abs(s.projectDir, '.claude/skills/mk-plan/SKILL.md'))).toBe(false);
+    expect(await readFile(abs(s.projectDir, '.claude/skills/rn-core/my-notes.md'), 'utf8')).toBe('mine\n');
+    expect(await exists(abs(s.projectDir, '.claude/skills/rn-core/SKILL.md'))).toBe(false);
     expect(await readdir(abs(s.projectDir, '.claude/commands'))).toEqual(['my-cmd.md']);
     expect(await exists(abs(s.projectDir, '.claude/agents'))).toBe(false);
     expect(await exists(abs(s.projectDir, '.maestrokit'))).toBe(false);
@@ -162,14 +162,8 @@ describe('uninstall --yes restores the project (BR6, BR8, AC8)', () => {
     expect(result.files).toBeGreaterThan(0);
   });
 
-  it('AC8: no git repo → everything installed is removed, the tree equals the state before init', async () => {
-    const s = await project('bare', { git: false });
-    const before = await projectState(s.root, path.join(s.root, 'no-exclude'));
-    await initWith(s.projectDir);
-    await addFlowFiles(s.projectDir);
-    await uninstallIn(s.projectDir, { yes: true });
-    expect(await projectState(s.root, path.join(s.root, 'no-exclude'))).toEqual(before);
-  });
+  // Removed for git-required init (BR1): "no git repo → everything installed is removed" — init refuses outside a git repo
+  // (NOT_A_GIT_REPO, init-git-learn.test.ts AC1), so there is no no-git install to uninstall.
 });
 
 describe('uninstall confirmation (BR7, AC9)', () => {

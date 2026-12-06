@@ -53,8 +53,9 @@ describe.skipIf(!hasRepoFile('.claude/commands/feat.md'))('internal feat.md mirr
   // Changed by install rules (BR9): "once per flow" → in every new session and after a compaction.
   it('AC12: .claude/commands/feat.md tells the main session to read each step skill per session and after a compaction', async () => {
     const t = await read('.claude/commands/feat.md');
-    const line = t.split('\n').find((l) => /\.claude\/skills\/<[^>]+>\/SKILL\.md/.test(l));
-    expect(line, 'no `.claude/skills/<skill>/SKILL.md` line').toBeDefined();
+    // Changed for step skills out (BR7): the internal step skill path is `docs/dev/steps/<skill>/SKILL.md`.
+    const line = t.split('\n').find((l) => /docs\/dev\/steps\/<[^>]+>\/SKILL\.md/.test(l));
+    expect(line, 'no `docs/dev/steps/<skill>/SKILL.md` line').toBeDefined();
     expect(line).toMatch(/\bread/i);
     expect(line).toMatch(/new session/i);
     expect(line).toMatch(/compaction/i);

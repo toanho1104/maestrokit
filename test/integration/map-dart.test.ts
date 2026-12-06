@@ -1,10 +1,9 @@
-import { readFile } from 'node:fs/promises';
 import path from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import { buildMap, findName } from '../../src/core/code-map.js';
 import type { CodeProject, MapFile } from '../helpers/code-project.js';
 import { DART_FIXTURE_SOURCES, setupDartProject } from '../helpers/dart-project.js';
-import { DART_PROFILE_PATH, DART_PUBSPEC, INVALID_YAML_PUBSPEC } from '../helpers/pubspec.js';
+import { DART_PUBSPEC, INVALID_YAML_PUBSPEC } from '../helpers/pubspec.js';
 import { makeTempDir, readJson, removeDir, writeText } from '../helpers/temp.js';
 
 // Dart reader · AC4 (BR1, BR2), AC5 (BR6), AC7 (BR7) on fixtures/flutter-app.
@@ -26,7 +25,6 @@ const imp = (m: MapFile, file: string, specifier: string) => entry(m, file)?.imp
 async function addNoise(p: CodeProject): Promise<void> {
   for (const rel of [
     'tool/generate.dart',
-    'bin/cli.dart',
     'integration_test/app_test.dart',
     'build/app/generated.dart',
     '.dart_tool/flutter_build/dart_plugin_registrant.dart',
@@ -42,7 +40,8 @@ async function addNoise(p: CodeProject): Promise<void> {
 }
 
 describe.each([
-  { label: 'with .maestrokit/stack.yaml (Flutter profile)', stack: true },
+  // Changed for git-required init (BR6): a leftover stack.yaml is ignored; both rows use the default Dart globs.
+  { label: 'with a leftover .maestrokit/stack.yaml (Flutter profile)', stack: true },
   { label: 'without stack.yaml (pubspec.yaml only)', stack: false },
 ])('buildMap in a Flutter app — $label (BR1, BR2, AC4)', ({ stack }) => {
   it('AC4: files.json names reader dart-regex', async () => {
@@ -52,12 +51,14 @@ describe.each([
     expect(m.reader ?? m.files[0]?.reader).toBe('dart-regex');
   });
 
-  it('AC4 (BR2): only the .dart files under lib/ and test/, sorted', async () => {
+  // Changed for git-required init (TEST-DISPUTE D1): one default for Flutter and Dart, bin/ included.
+  it('AC4 (BR2): only the .dart files under lib/, bin/ and test/, sorted', async () => {
     const p = await project({ stack });
     await addNoise(p);
+    await p.write('bin/cli.dart', 'class Cli {}\n');
     await buildMap({ cwd: p.dir });
     const m = await mapFile(p);
-    expect(m.files.map((f) => f.path)).toEqual([...DART_FIXTURE_SOURCES]);
+    expect(m.files.map((f) => f.path)).toEqual(['bin/cli.dart', ...DART_FIXTURE_SOURCES]);
   });
 
   it('AC4: entries carry Dart facts — CounterPage is a type of counter_page.dart', async () => {
@@ -66,8 +67,9 @@ describe.each([
     const m = await mapFile(p);
     expect(entry(m, 'lib/src/counter/counter_page.dart')?.exports).toEqual(
       expect.arrayContaining([
-        { name: 'CounterPage', kind: 'type' },
-        { name: 'CounterPageArgs', kind: 'type' },
+        // exports now also carry a `signature` (code map md): match on name and kind only
+        expect.objectContaining({ name: 'CounterPage', kind: 'type' }),
+        expect.objectContaining({ name: 'CounterPageArgs', kind: 'type' }),
       ]),
     );
     expect(entry(m, 'lib/src/counter/counter_page.dart')?.exports.map((e) => e.name)).not.toContain('_CounterPageState');
@@ -103,13 +105,15 @@ describe.each([
 });
 
 describe('buildMap — reader choice (BR1)', () => {
-  it('AC4 (BR1): stack.yaml language dart wins over a package.json in the same folder', async () => {
+  // Changed for git-required init (BR6, AC7): Dart = pubspec.yaml and no package.json; a leftover stack.yaml `language: dart` no longer wins.
+  it('AC7 (BR1): a leftover stack.yaml language dart + a package.json in the same folder → not the Dart reader', async () => {
     const p = await project({ stack: true });
     await p.write('package.json', '{ "name": "tooling", "private": true }\n');
+    await p.write('scripts/build.ts', 'export const build = 1;\n');
     await buildMap({ cwd: p.dir });
     const m = await mapFile(p);
-    expect(m.reader).toBe('dart-regex');
-    expect(m.files.map((f) => f.path)).toEqual([...DART_FIXTURE_SOURCES]);
+    expect(m.reader).not.toBe('dart-regex');
+    expect(m.files.map((f) => f.path)).toEqual(['scripts/build.ts']);
   });
 
   it('AC8 (BR1): no stack.yaml, pubspec.yaml and package.json → not the Dart reader (as today)', async () => {
@@ -122,14 +126,15 @@ describe('buildMap — reader choice (BR1)', () => {
     expect(m.files.map((f) => f.path)).toEqual(['scripts/build.ts']);
   });
 
-  it('AC8 (BR1): a stack.yaml with another language keeps the TS/regex readers', async () => {
+  // Changed for git-required init (BR6, AC7): the stack.yaml language is not read; pubspec.yaml and no package.json → Dart.
+  it('AC7 (BR1): a leftover stack.yaml with another language is ignored — pubspec.yaml, no package.json → the Dart reader', async () => {
     const p = await project({ stack: false });
     await p.write('.maestrokit/stack.yaml', 'id: expo\nlanguage: typescript\nsource_globs: ["src/**/*.ts"]\n');
     await p.write('src/a.ts', 'export const a = 1;\n');
     await buildMap({ cwd: p.dir });
     const m = await mapFile(p);
-    expect(m.reader).not.toBe('dart-regex');
-    expect(m.files.map((f) => f.path)).toEqual(['src/a.ts']);
+    expect(m.reader).toBe('dart-regex');
+    expect(m.files.map((f) => f.path)).toEqual([...DART_FIXTURE_SOURCES]);
   });
 });
 
@@ -200,6 +205,7 @@ describe('findName in a Flutter app (BR6, AC5)', () => {
 });
 
 // Dart package / Flutter plugin support AC8 (BR7): a pure Dart package with the Dart profile uses the Dart reader, bin/ included.
+// Changed for git-required init (BR6, AC7): no stack.yaml — the Dart reader's default globs must cover bin/ (as the Dart profile did).
 describe('buildMap in a Dart package (BR7, AC8)', () => {
   async function dartPackage(): Promise<CodeProject> {
     const root = await makeTempDir('mk-dart-pkg-');
@@ -208,7 +214,6 @@ describe('buildMap in a Dart package (BR7, AC8)', () => {
     const abs = (rel: string): string => path.join(dir, ...rel.split('/'));
     const p: CodeProject = { root, dir, abs, write: (rel, text) => writeText(abs(rel), text) };
     await p.write('pubspec.yaml', DART_PUBSPEC);
-    await p.write('.maestrokit/stack.yaml', await readFile(DART_PROFILE_PATH, 'utf8'));
     await p.write('lib/my_lib.dart', "export 'src/calc.dart';\n");
     await p.write('lib/src/calc.dart', 'class Calc {\n  int add(int a, int b) => a + b;\n}\n');
     await p.write('bin/main.dart', "import 'package:my_lib/my_lib.dart';\n\nvoid main() => print(Calc().add(1, 2));\n");
@@ -223,7 +228,7 @@ describe('buildMap in a Dart package (BR7, AC8)', () => {
     expect((await mapFile(p)).reader).toBe('dart-regex');
   });
 
-  it('AC8: bin/, lib/ and test/ .dart files are mapped (profile globs), tool/ is not', async () => {
+  it('AC8: bin/, lib/ and test/ .dart files are mapped (default Dart globs, no stack.yaml), tool/ is not', async () => {
     const p = await dartPackage();
     await buildMap({ cwd: p.dir });
     expect((await mapFile(p)).files.map((f) => f.path)).toEqual(['bin/main.dart', 'lib/my_lib.dart', 'lib/src/calc.dart', 'test/calc_test.dart']);

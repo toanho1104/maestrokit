@@ -8,7 +8,7 @@ type Imp = MapEntry['imports'][number];
 const value = (name: string): Exp => ({ name, kind: 'value' });
 const from = (resolved: string | null, ...names: string[]): Imp => ({ specifier: resolved ?? 'pkg', names, resolved });
 const file = (path: string, exports: Exp[], imports: Imp[] = []): MapEntry => ({ path, sha: 'abc123', exports, imports });
-const map = (...files: MapEntry[]): CodeMap => ({ version: 1, reader: 'regex', files });
+const map = (...files: MapEntry[]): CodeMap => ({ version: 2, reader: 'regex', files });
 
 describe('topImported (AC4, BR4)', () => {
   it('AC4: importer counts sorted by count desc then path asc, exports in map order', () => {

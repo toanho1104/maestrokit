@@ -3,21 +3,24 @@ import path from 'node:path';
 import { loadCatalog } from './catalog.js';
 import type { AgentId } from './agents.js';
 import { allowPrefixes, allowRules } from './claude-settings.js';
-import { CODEX_RULES_PATH, CODEX_SKILLS_DIR, codexRulesText, codexSkillFromSource, OPENAI_YAML, OPENAI_YAML_PATH, type CodexSourceKind } from './codex.js';
+import { readConfig } from './config.js';
+import { CODEX_RULES_PATH, CODEX_SKILLS_DIR, codexRulesText, codexSkillFromSource, codexStepText, OPENAI_YAML, OPENAI_YAML_PATH, STEPS_DIR, stripCodexNotes, type CodexSourceKind } from './codex.js';
+
+export { STEPS_DIR };
+import { ANTIGRAVITY_AGENTS_DIR, ANTIGRAVITY_SKILLS_DIR, antigravityAgentText, antigravitySkillFromSource, antigravityStepText } from './antigravity.js';
+import { CURSOR_AGENTS_DIR, CURSOR_SKILLS_DIR, cursorAgentText, cursorSkillFromSource, cursorStepText } from './cursor.js';
 import { splitFrontmatter } from './frontmatter.js';
 import { escapeGitPattern } from './git-exclude.js';
 import { sha256File, sha256Text } from './hash.js';
 import { readProject, readPubspec, type Project } from './project.js';
-import type { ProjectManifest } from './schemas/manifest.js';
+import { detectPackageManager } from './package-manager.js';
+import type { Commands } from './schemas/config.js';
 import { isFolderKind, selectInstall, type InstallItem, type InstallKind } from './select.js';
 import { installedSkillText } from './skill-frontmatter.js';
-import { detectStack, loadStackProfiles, profileSource, type DetectedStack } from './stack.js';
 
 export const MAESTROKIT_DIR = '.maestrokit';
 export const RECORD_PATH = `${MAESTROKIT_DIR}/install.json`;
 export const CONFIG_PATH = `${MAESTROKIT_DIR}/config.yml`;
-export const STACK_PATH = `${MAESTROKIT_DIR}/stack.yaml`;
-export const NO_GIT_WARNING = 'not a git repository — files are not hidden from git';
 
 /** `1 skill`, `2 skills`. */
 export const plural = (n: number, word: string): string => `${n} ${word}${n === 1 ? '' : 's'}`;
@@ -59,48 +62,28 @@ const AGENTS_MD_RULE = 'mk-ask';
 /** What `init` would install in `dir` now. */
 export interface InstallSet {
   readonly project: Project;
-  readonly stack: DetectedStack | null;
-  /** stack warnings only (no-stack, basic support); git and settings warnings are the caller's */
-  readonly warnings: string[];
   readonly items: InstallItem[];
-  /** every file of `items` plus `.maestrokit/stack.yaml`, sorted by path (not config.yml, not install.json) */
+  /** every file of `items` plus the step files, sorted by path (not config.yml, not install.json) */
   readonly files: SetFile[];
-  readonly stackSource: string | undefined;
+  /** how many of `files` are under `.maestrokit/steps/` */
+  readonly stepFiles: number;
+  /** config.yml `commands` the allow rules came from (given, else config.yml's, else none) */
+  readonly commands: Commands;
   /** `Bash(<prefix>:*)` rules for `.claude/settings.local.json` */
   readonly allow: string[];
+  /** the command prefixes behind `allow` (Antigravity, Cursor: printed for their Settings) */
+  readonly prefixes: string[];
   readonly agents: readonly AgentId[];
-  /** Body of the AGENTS.md block (Codex), or null without Codex. */
+  /** Body of the AGENTS.md block (Codex, Antigravity, Cursor), or null without them. */
   readonly agentsMdBody: string | null;
 }
 
 const byPath = <T extends { path: string }>(a: T, b: T): number => (a.path < b.path ? -1 : a.path > b.path ? 1 : 0);
 
-/** Why no stack was found; any pubspec.yaml already gives a stack. */
-function noStackWarning(manifest: ProjectManifest | null): string {
-  const tail = 'installed without stack skills';
-  if (manifest !== null) return `no React Native or Expo project found in package.json — ${tail}`;
-  return `no package.json or pubspec.yaml here — ${tail}`;
-}
-
-/** Kinds with basic support only. */
-function basicSupportWarning(stack: DetectedStack): string | null {
-  if (stack.id === 'flutter' && stack.variant === 'plugin') return 'Flutter plugins have basic support only (dart-core, flutter-testing)';
-  if (stack.id === 'dart') return 'pure Dart packages have basic support only (dart-core)';
-  return null;
-}
-
-const STACK_NAMES: Readonly<Record<string, string>> = { 'react-native': 'React Native', flutter: 'Flutter', dart: 'Dart' };
-
-export function stackLabel(stack: { readonly id: string; readonly variant: string } | null): string {
-  if (stack === null) return 'none';
-  const name = STACK_NAMES[stack.id] ?? stack.id;
-  return `${name} (${stack.variant})`;
-}
-
 const posix = (root: string, file: string): string => path.relative(root, file).split(path.sep).join('/');
 const baseName = (target: string): string => path.posix.basename(target, '.md');
 
-/** Codex skill items made from the Claude Code items (same sources), sorted by target; mk-ask is left for AGENTS.md. */
+/** Codex skill items made from the Claude Code items (same sources), sorted by target; mk-ask is left for AGENTS.md, mk-rules and mk-tester are step files. */
 function codexItems(claude: readonly InstallItem[]): { item: InstallItem; from: CodexSourceKind }[] {
   const out: { item: InstallItem; from: CodexSourceKind }[] = [];
   const add = (from: CodexSourceKind, name: string, source: string): void => {
@@ -108,8 +91,6 @@ function codexItems(claude: readonly InstallItem[]): { item: InstallItem; from: 
   };
   for (const i of claude) {
     if (i.kind === 'command') add('flow', baseName(i.target), i.source);
-    else if (i.kind === 'agent') add('agent', baseName(i.target), i.source);
-    else if (i.kind === 'rule' && baseName(i.target) !== AGENTS_MD_RULE) add('rules', baseName(i.target), i.source);
     else if (i.kind === 'skill') add('skill', path.posix.basename(i.target), i.source);
   }
   return out.sort((a, b) => (a.item.target < b.item.target ? -1 : a.item.target > b.item.target ? 1 : 0));
@@ -133,20 +114,61 @@ async function codexSkillFiles(contentRoot: string, item: InstallItem, from: Cod
   return files;
 }
 
-/** Detects the stack and lists the files of the package's content tree for this project and these agents. */
-export async function computeInstallSet(dir: string, contentRoot: string, agents: readonly AgentId[] = ['claude']): Promise<InstallSet> {
-  const project = await readProject(dir);
-  const pubspec = await readPubspec(dir);
-  const stack = detectStack(project.manifest, await loadStackProfiles(contentRoot), pubspec);
-  const claudeItems = selectInstall(await loadCatalog(contentRoot), stack);
+/** An agent with real subagents (Antigravity, Cursor): its folders, kinds and text makers. */
+interface SubagentTarget {
+  readonly id: 'antigravity' | 'cursor';
+  readonly skillsDir: string;
+  readonly agentsDir: string;
+  readonly skillKind: InstallKind;
+  readonly agentKind: InstallKind;
+  readonly skillText: (kind: 'flow' | 'skill', name: string, text: string, file: string) => string;
+  readonly agentText: (name: string, text: string, file: string) => string;
+  readonly stepText: (text: string, file: string) => string;
+}
 
-  const warnings: string[] = [];
-  if (stack === null) {
-    warnings.push(noStackWarning(project.manifest));
-  } else {
-    const basic = basicSupportWarning(stack);
-    if (basic !== null) warnings.push(basic);
+const SUBAGENT_TARGETS: readonly SubagentTarget[] = [
+  {
+    id: 'antigravity', skillsDir: ANTIGRAVITY_SKILLS_DIR, agentsDir: ANTIGRAVITY_AGENTS_DIR, skillKind: 'antigravity-skill', agentKind: 'antigravity-agent',
+    skillText: antigravitySkillFromSource, agentText: antigravityAgentText, stepText: antigravityStepText,
+  },
+  {
+    id: 'cursor', skillsDir: CURSOR_SKILLS_DIR, agentsDir: CURSOR_AGENTS_DIR, skillKind: 'cursor-skill', agentKind: 'cursor-agent',
+    skillText: cursorSkillFromSource, agentText: cursorAgentText, stepText: cursorStepText,
+  },
+];
+
+/** Files of one skill of a subagent target: SKILL.md generated, a stack skill's other files copied. */
+async function targetSkillFiles(t: SubagentTarget, contentRoot: string, source: string, target: string, kind: 'flow' | 'skill'): Promise<SetFile[]> {
+  const name = path.posix.basename(target);
+  const skillMd = kind === 'skill' ? abs(source, 'SKILL.md') : source;
+  const files: SetFile[] = [textFile(`${target}/SKILL.md`, t.skillText(kind, name, await readFile(skillMd, 'utf8'), posix(contentRoot, skillMd)))];
+  if (kind === 'skill') {
+    for (const rel of await filesUnder(source)) {
+      if (rel === 'SKILL.md') continue;
+      const file = abs(source, rel);
+      files.push({ path: `${target}/${rel}`, source: file, sha256: await sha256File(file) });
+    }
   }
+  return files;
+}
+
+/** Lists the files of the package's content tree for this project and these agents. */
+export async function computeInstallSet(
+  dir: string,
+  contentRoot: string,
+  agents: readonly AgentId[] = ['claude'],
+  extraSkills: readonly string[] = [],
+  commands?: Commands,
+): Promise<InstallSet> {
+  const project = await readProject(dir);
+  await readPubspec(dir); // an invalid pubspec.yaml stops the install (INVALID_MANIFEST)
+  // allowed commands: the given commands, else config.yml's, else none (a flow's step 0 or shallow learn adds them)
+  const scripts = Object.keys((project.manifest as { scripts?: Record<string, unknown> } | null)?.scripts ?? {});
+  const cmds = commands ?? (await readConfig(dir)).commands ?? {};
+  const manager = await detectPackageManager(dir);
+  const prefixes = allowPrefixes(cmds, scripts, manager);
+  const catalog = await loadCatalog(contentRoot);
+  const claudeItems = selectInstall(catalog, extraSkills);
 
   const items: InstallItem[] = [];
   const files: SetFile[] = [];
@@ -168,24 +190,73 @@ export async function computeInstallSet(dir: string, contentRoot: string, agents
     }
   }
   let agentsMdBody: string | null = null;
-  if (agents.includes('codex')) {
+  const subagentTargets = SUBAGENT_TARGETS.filter((st) => agents.includes(st.id));
+  for (const st of subagentTargets) {
     for (const { item, from } of codexItems(claudeItems)) {
-      items.push(item);
-      files.push(...(await codexSkillFiles(contentRoot, item, from)));
+      const target = `${st.skillsDir}/${path.posix.basename(item.target)}`;
+      items.push({ source: item.source, target, kind: st.skillKind });
+      files.push(...(await targetSkillFiles(st, contentRoot, item.source, target, from === 'flow' ? 'flow' : 'skill')));
     }
-    items.push({ source: '', target: CODEX_RULES_PATH, kind: 'codex-file' });
-    files.push(textFile(CODEX_RULES_PATH, codexRulesText(allowPrefixes(stack))));
+    for (const i of claudeItems) {
+      if (i.kind !== 'agent') continue;
+      const target = `${st.agentsDir}/${baseName(i.target)}.md`;
+      items.push({ source: i.source, target, kind: st.agentKind });
+      files.push(textFile(target, st.agentText(baseName(i.target), await readFile(i.source, 'utf8'), posix(contentRoot, i.source))));
+    }
+  }
+  if (agents.includes('codex') || subagentTargets.length > 0) {
     const ask = claudeItems.find((i) => i.kind === 'rule' && baseName(i.target) === AGENTS_MD_RULE);
     if (ask !== undefined) {
       const raw = (await readFile(ask.source, 'utf8')).replace(/\r\n/g, '\n');
       agentsMdBody = splitFrontmatter(raw)?.body.replace(/^\n+/, '') ?? raw; // frontmatter is for Claude Code only
     }
   }
-  const stackSource = stack === null ? undefined : profileSource(stack.profile);
-  if (stackSource !== undefined) files.push({ path: STACK_PATH, source: stackSource, sha256: await sha256File(stackSource) });
+  if (agents.includes('codex')) {
+    for (const { item, from } of codexItems(claudeItems)) {
+      items.push(item);
+      files.push(...(await codexSkillFiles(contentRoot, item, from)));
+    }
+    items.push({ source: '', target: CODEX_RULES_PATH, kind: 'codex-file' });
+    files.push(textFile(CODEX_RULES_PATH, codexRulesText(prefixes)));
+  }
+  // step skills: copied as is under .maestrokit/steps/ for every agent (never a skill in an agent's menu)
+  const codexNotes = agents.includes('codex'); // the Codex-only notes of step skills stay only for Codex
+  for (const skill of catalog.processSkills) {
+    for (const rel of await filesUnder(skill.dir)) {
+      const source = abs(skill.dir, rel);
+      const target = `${STEPS_DIR}/${skill.name}/${rel}`;
+      if (!codexNotes && rel.endsWith('.md')) {
+        const raw = await readFile(source, 'utf8');
+        const text = stripCodexNotes(raw);
+        if (text !== raw) {
+          files.push({ path: target, source, sha256: sha256Text(text), text });
+          continue;
+        }
+      }
+      files.push({ path: target, source, sha256: await sha256File(source) });
+    }
+  }
+  if (agents.includes('codex')) {
+    // Codex: the flow rules and the tester as step files, rewritten, without frontmatter
+    for (const i of claudeItems) {
+      if ((i.kind === 'rule' && baseName(i.target) !== AGENTS_MD_RULE) || i.kind === 'agent') {
+        const rel = `${STEPS_DIR}/${baseName(i.target)}.md`;
+        files.push(textFile(rel, codexStepText(await readFile(i.source, 'utf8'), posix(contentRoot, i.source))));
+      }
+    }
+  }
+  for (const st of subagentTargets) {
+    // the flow rules as a step file (the tester is a real subagent); pairs of these agents are refused
+    for (const i of claudeItems) {
+      if (i.kind === 'rule' && baseName(i.target) !== AGENTS_MD_RULE) {
+        files.push(textFile(`${STEPS_DIR}/${baseName(i.target)}.md`, st.stepText(await readFile(i.source, 'utf8'), posix(contentRoot, i.source))));
+      }
+    }
+  }
+  const stepFiles = files.filter((f) => f.path.startsWith(`${STEPS_DIR}/`)).length;
   files.sort(byPath);
 
-  return { project, stack, warnings, items, files, stackSource, allow: allowRules(stack), agents: [...agents], agentsMdBody };
+  return { project, items, files, stepFiles, commands: cmds, allow: allowRules(cmds, scripts, manager), prefixes, agents: [...agents], agentsMdBody };
 }
 
 /** Counts of the summary line per kind. */

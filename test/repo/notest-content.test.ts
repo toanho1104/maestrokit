@@ -38,8 +38,9 @@ describe('mk-feat-notest.md lean report (notest-lean-report)', () => {
     expect(hits.some((l) => /status\.md/.test(l) && /report/i.test(l))).toBe(true);
   });
 
-  it('AC2: names mk-test and rn-testing as not loaded', async () => {
-    const hits = linesWith(await read(), /mk-test\b/).filter((l) => /rn-testing/.test(l));
+  // Changed in stack-free core (AC7, BR6): the testing skill is named by its `*-testing` pattern.
+  it('AC2: names mk-test and the `*-testing` skill as not loaded', async () => {
+    const hits = linesWith(await read(), /mk-test\b/).filter((l) => l.includes('*-testing'));
     expect(hits.some((l) => /\bnot\b[^\n]*load|load[^\n]*\bnot\b|never load|don't load/i.test(l))).toBe(true);
   });
 

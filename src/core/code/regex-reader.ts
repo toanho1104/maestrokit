@@ -1,4 +1,4 @@
-import { JS_EXTENSIONS, type CodeReader, type ExportFact, type FileFacts, type ImportFact } from './reader.js';
+import { JS_EXTENSIONS, jsHead, signatureText, type CodeReader, type ExportFact, type FileFacts, type ImportFact } from './reader.js';
 
 /**
  * Removes comments while keeping strings (a `//` inside quotes is not a comment). The inside of a template literal is
@@ -18,7 +18,7 @@ const CLOSE = new Set([')', ']', '}']);
  * Names declared by `export const|let|var` starting at `start`: the statement runs to `;` at depth 0, or to a depth-0
  * newline that does not follow `,` or `=`; declarators split on depth-0 commas.
  */
-function declaredNames(text: string, start: number): string[] {
+function declaredNames(text: string, start: number): { name: string; text: string }[] {
   const parts: string[] = [];
   let current = '';
   let depth = 0;
@@ -46,10 +46,10 @@ function declaredNames(text: string, start: number): string[] {
     current += ch;
   }
   parts.push(current);
-  const names: string[] = [];
+  const names: { name: string; text: string }[] = [];
   for (const part of parts) {
     const m = new RegExp(`^\\s*(${IDENT})\\s*(?::|=|$)`).exec(part);
-    if (m?.[1] !== undefined) names.push(m[1]);
+    if (m?.[1] !== undefined) names.push({ name: m[1], text: part });
   }
   return names;
 }
@@ -110,15 +110,23 @@ export function createRegexReader(): CodeReader {
           }
         }
       }
-      for (const _ of text.matchAll(/^\s*export\s+default\b/gm)) exports.push({ name: 'default', kind: 'default' });
+      for (const m of text.matchAll(/^\s*export\s+default\b(\s+(?:async\s+)?(?:function|class|abstract\s+class)\b)?/gm)) {
+        exports.push({ name: 'default', kind: 'default', ...(m[1] === undefined ? {} : { signature: signatureText(jsHead(text, m.index ?? 0, 'decl')) }) });
+      }
       for (const m of text.matchAll(new RegExp(`^\\s*export\\s+(?:declare\\s+)?(?:async\\s+)?(?:function\\*?|class|enum|const\\s+enum|abstract\\s+class)\\s+(${IDENT})`, 'gm'))) {
-        exports.push({ name: m[1] ?? '', kind: 'value' });
+        exports.push({ name: m[1] ?? '', kind: 'value', signature: signatureText(jsHead(text, m.index ?? 0, 'decl')) });
       }
-      for (const m of text.matchAll(/^\s*export\s+(?:declare\s+)?(?:const|let|var)\s+(?!enum\b)/gm)) {
-        for (const name of declaredNames(text, (m.index ?? 0) + m[0].length)) exports.push({ name, kind: 'value' });
+      for (const m of text.matchAll(/^\s*export\s+(?:declare\s+)?(const|let|var)\s+(?!enum\b)/gm)) {
+        const start = (m.index ?? 0) + m[0].length;
+        declaredNames(text, start).forEach((d, i) => {
+          // the first declarator is read from the source (generics with commas); the others from their own text
+          const head = i === 0 ? jsHead(text, start, 'var') : jsHead(d.text, 0, 'var');
+          exports.push({ name: d.name, kind: 'value', signature: signatureText(`${m[1] ?? 'const'} ${head}`) });
+        });
       }
-      for (const m of text.matchAll(new RegExp(`^\\s*export\\s+(?:declare\\s+)?(?:type|interface)\\s+(${IDENT})`, 'gm'))) {
-        exports.push({ name: m[1] ?? '', kind: 'type' });
+      for (const m of text.matchAll(new RegExp(`^\\s*export\\s+(?:declare\\s+)?(type|interface)\\s+(${IDENT})`, 'gm'))) {
+        const mode = m[1] === 'type' ? 'type' : 'decl';
+        exports.push({ name: m[2] ?? '', kind: 'type', signature: signatureText(jsHead(text, m.index ?? 0, mode)) });
       }
       return { exports, imports };
     },

@@ -5,7 +5,6 @@ import { readFile } from 'node:fs/promises';
 import path from 'node:path';
 import { execa } from 'execa';
 import { glob } from 'tinyglobby';
-import { parse } from 'yaml';
 import { describe, expect, it } from 'vitest';
 import { exists, hasRepoFile, REPO_ROOT } from '../helpers/temp.js';
 
@@ -60,17 +59,14 @@ const EAS = 'tech/frameworks/react-native/expo/eas/SKILL.md';
 const FLUTTER_CORE = 'tech/frameworks/flutter/flutter-core/SKILL.md';
 const FLUTTER_CHOICES = 'tech/frameworks/flutter/flutter-core/references/common-choices.md';
 const FLUTTER_TESTING = 'tech/frameworks/flutter/flutter-testing/SKILL.md';
-const RN_PROFILE = 'tech/frameworks/react-native/stack.yaml';
-const FLUTTER_PROFILE = 'tech/frameworks/flutter/stack.yaml';
-const DART_PROFILE = 'tech/languages/dart/stack.yaml';
 
 // Internal copies (private repo only; the public copy leaves `.claude/` out)
 const DEV_RULES = '.claude/rules/dev-rules.md'; // moved from .claude/skills/dev-rules/SKILL.md (install rules BR9)
-const CLARIFY = '.claude/skills/clarify/SKILL.md';
-const PLAN = '.claude/skills/plan/SKILL.md';
-const IMPLEMENT = '.claude/skills/implement/SKILL.md';
-const KNOWLEDGE = '.claude/skills/knowledge/SKILL.md';
-const TEST = '.claude/skills/test/SKILL.md';
+const CLARIFY = 'docs/dev/steps/clarify/SKILL.md';
+const PLAN = 'docs/dev/steps/plan/SKILL.md';
+const IMPLEMENT = 'docs/dev/steps/implement/SKILL.md';
+const KNOWLEDGE = 'docs/dev/steps/knowledge/SKILL.md';
+const TEST = 'docs/dev/steps/test/SKILL.md';
 const TESTER = '.claude/agents/tester.md';
 const FEAT = '.claude/commands/feat.md';
 const FEAT_NOTEST = '.claude/commands/feat-notest.md';
@@ -170,20 +166,24 @@ describe('plan lists the users of changed exports; stack facts from stack.yaml (
     for (const cmd of ['npx expo install', 'flutter pub add', 'dart pub add']) expect(text, cmd).not.toContain(cmd);
   });
 
-  it('AC3: mk-plan points to `.maestrokit/stack.yaml` `install` and `test_detect`', async () => {
+  // Changed in stack-free core (AC7, BR6): the install command and the test-setup check come from config.yml, not stack.yaml.
+  it('AC3: mk-plan points to `.maestrokit/config.yml` `commands.install` and its `test` command', async () => {
     const text = await read(MK_PLAN);
-    expect(lineWith(text, /stack\.yaml/, /`install`|commands\.install/)).toBeDefined();
-    expect(lineWith(text, /stack\.yaml/, /test_detect/)).toBeDefined();
+    expect(lineWith(text, /\.maestrokit\/config\.yml/, /commands\.install/)).toBeDefined();
+    expect(lineWith(text, /\.maestrokit\/config\.yml/, /`test` command/)).toBeDefined();
   });
 
   it('AC3: mk-plan library choices read `references/common-choices.md` of the stack skill', async () => {
     expect(section(await read(MK_PLAN), 'Library choices')).toContain('references/common-choices.md');
   });
 
-  it('AC3: mk-plan says a lockfile map picks the project lockfile; no lockfile → ask', async () => {
-    const text = await read(MK_PLAN);
-    expect(lineWith(text, /lockfile/i, /map/i)).toBeDefined();
-    expect(text).toMatch(/no lockfile/i);
+  // Changed in stack-free core (AC7, BR5): init/update pick the lockfile's command; mk-plan only asks once when none is set.
+  it('AC3: mk-plan says no install command → ask once and write it to config.yml', async () => {
+    const line = lineWith(section(await read(MK_PLAN), 'Install command'), /commands\.install/);
+    expect(line, 'no install command line').toBeDefined();
+    expect(line).toMatch(/none → ask/i);
+    expect(line).toMatch(/\bonce\b/);
+    expect(line).toMatch(/write it/i);
   });
 });
 
@@ -347,15 +347,6 @@ const FLUTTER_TABLE = [
   '| Navigation | `go_router` | 2–3 screens, no deep links → `Navigator` |',
 ];
 
-interface RawCommands { install?: unknown; install_dev?: unknown; test_related?: unknown }
-interface RawVariant { commands?: RawCommands; test_detect?: unknown }
-interface RawProfile { lockfiles?: string[]; commands?: RawCommands; test_detect?: unknown; variants?: Record<string, RawVariant> }
-
-/** A command is a template string, or a map lockfile → template string. */
-const isCommand = (v: unknown): boolean =>
-  (typeof v === 'string' && v.trim() !== '') ||
-  (typeof v === 'object' && v !== null && !Array.isArray(v) && Object.keys(v).length > 0 && Object.values(v).every((s) => typeof s === 'string' && s.trim() !== ''));
-
 describe('stack skills and profiles (BR8)', () => {
   it('AC8: no `R-SAFE` anywhere in product content', async () => {
     const files = await glob(['commands/**', 'agents/**', 'rules/**', 'shared/**', 'tech/**'], { cwd: REPO_ROOT, onlyFiles: true });
@@ -390,54 +381,8 @@ describe('stack skills and profiles (BR8)', () => {
     expect(tableLines).toEqual(table);
   });
 
-  const profiles: Array<[string, string]> = [
-    [RN_PROFILE, 'expo'],
-    [RN_PROFILE, 'bare'],
-    [FLUTTER_PROFILE, 'plugin'],
-    [FLUTTER_PROFILE, 'app'],
-    [DART_PROFILE, 'package'],
-  ];
-  it.each(profiles)('AC8: %s variant %s resolves install, test_related and test_detect', async (rel, variant) => {
-    const p = parse(await read(rel)) as RawProfile;
-    const v = p.variants?.[variant];
-    expect(v, `no variant ${variant}`).toBeDefined();
-    const commands = { ...(p.commands ?? {}), ...(v?.commands ?? {}) };
-    expect(isCommand(commands.install), 'install').toBe(true);
-    expect(isCommand(commands.test_related), 'test_related').toBe(true);
-    expect(v?.test_detect ?? p.test_detect, 'test_detect').toBeDefined();
-  });
-
-  it('AC8: every shipped profile is in the list above', async () => {
-    const files = (await glob(['tech/frameworks/*/stack.yaml', 'tech/languages/*/stack.yaml'], { cwd: REPO_ROOT })).sort();
-    expect(files).toEqual([FLUTTER_PROFILE, RN_PROFILE, DART_PROFILE].sort());
-    for (const rel of files) {
-      const named = profiles.filter(([f]) => f === rel).map(([, v]) => v).sort();
-      expect(Object.keys((parse(await read(rel)) as RawProfile).variants ?? {}).sort(), rel).toEqual(named);
-    }
-  });
-
-  it('AC8: the RN profile installs by lockfile (npm install, yarn add, pnpm add, bun add); Expo keeps `npx expo install`', async () => {
-    const p = parse(await read(RN_PROFILE)) as RawProfile;
-    const install = p.commands?.install as Record<string, string> | undefined;
-    expect(typeof install).toBe('object');
-    expect(Object.keys(install ?? {}).sort()).toEqual([...(p.lockfiles ?? [])].sort());
-    expect(install?.['package-lock.json']).toMatch(/^npm install /);
-    expect(install?.['yarn.lock']).toMatch(/^yarn add /);
-    expect(install?.['pnpm-lock.yaml']).toMatch(/^pnpm add /);
-    expect(install?.['bun.lockb']).toMatch(/^bun add /);
-    for (const cmd of Object.values(install ?? {})) expect(cmd).toContain('{pkg}');
-    expect(p.variants?.expo?.commands?.install).toBe('npx expo install {pkg}');
-  });
-
-  it.each([
-    [RN_PROFILE, null],
-    [FLUTTER_PROFILE, 'flutter pub add --dev {pkg}'],
-    [DART_PROFILE, 'dart pub add --dev {pkg}'],
-  ])('AC8: %s has `commands.install_dev`', async (rel, expected) => {
-    const dev = (parse(await read(rel)) as RawProfile).commands?.install_dev;
-    expect(isCommand(dev)).toBe(true);
-    if (expected !== null) expect(dev).toBe(expected);
-  });
+  // Removed for git-required init (stack profiles removed): the profile checks (variants resolve install / test_related / test_detect, every shipped
+  // profile listed, RN install by lockfile, install_dev) — tech/**/stack.yaml is deleted.
 });
 
 // Internal IDs: decision / question rows, plan decision IDs, spec folder references.

@@ -1,6 +1,6 @@
 import { readFile } from 'node:fs/promises';
 import path from 'node:path';
-import type { DetectedStack } from './stack.js';
+import type { CommandName, Commands } from './schemas/config.js';
 
 /** Personal Claude Code settings: never shared, hidden from git by init. */
 export const SETTINGS_PATH = '.claude/settings.local.json';
@@ -18,15 +18,50 @@ export type SettingsPlan =
   | { readonly kind: 'skip'; readonly path: string; readonly warning: string }
   | { readonly kind: 'none'; readonly path: string };
 
-/** Command prefixes the flows run without asking: always + the profile's `allow_commands` + the variant's, deduped in that order. */
-export function allowPrefixes(stack: DetectedStack | null): string[] {
-  const prefixes = stack === null ? [] : [...stack.profile.allow_commands, ...(stack.profile.variants[stack.variant]?.allow_commands ?? [])];
-  return [...new Set([...ALWAYS_PREFIXES, ...prefixes])];
+/** config.yml commands that give an allow rule; install and install_dev never do. */
+const ALLOWED_COMMANDS: readonly CommandName[] = ['typecheck', 'lint', 'test', 'test_related', 'format'];
+/** package.json scripts that give `<manager> run <name>`. */
+const ALLOWED_SCRIPTS: readonly string[] = ['typecheck', 'lint', 'test'];
+const UNSAFE_WORD = /^(install|add|get|build|publish|submit|upload|deploy|rm|push|commit|reset)$/i;
+const MAX_WORDS = 3;
+
+/**
+ * First words of a command up to its first argument (`-x`, `./path`, `/path`, `{files}`, `a=b`), at most 3;
+ * null for a compound or unsafe command, and for one word alone (`pnpm -r test` would allow all of `pnpm`).
+ */
+export function prefixOf(command: string): string | null {
+  if (/[;&|`$<>()]/.test(command)) return null;
+  const words: string[] = [];
+  for (const word of command.trim().split(/\s+/)) {
+    if (word === '' || /^[-./{]/.test(word) || word.includes('=') || words.length === MAX_WORDS) break;
+    words.push(word);
+  }
+  if (words.length < 2 || words.some((w) => UNSAFE_WORD.test(w))) return null;
+  return words.join(' ');
+}
+
+/**
+ * Command prefixes the flows run without asking: always, then the config.yml commands (not install),
+ * then `<manager> run <name>` for the package.json typecheck/lint/test scripts (+ `npm test` with npm); deduped in that order.
+ */
+export function allowPrefixes(commands: Commands, scripts: readonly string[], manager: string): string[] {
+  const out: string[] = [...ALWAYS_PREFIXES];
+  for (const name of ALLOWED_COMMANDS) {
+    const command = commands[name];
+    const prefix = typeof command === 'string' ? prefixOf(command) : null;
+    if (prefix !== null) out.push(prefix);
+  }
+  for (const name of ALLOWED_SCRIPTS) {
+    if (!scripts.includes(name)) continue;
+    out.push(`${manager} run ${name}`);
+    if (name === 'test' && manager === 'npm') out.push('npm test');
+  }
+  return [...new Set(out)];
 }
 
 /** `Bash(<prefix>:*)` rules for Claude Code, from `allowPrefixes`. */
-export function allowRules(stack: DetectedStack | null): string[] {
-  return allowPrefixes(stack).map(rule);
+export function allowRules(commands: Commands, scripts: readonly string[], manager: string): string[] {
+  return allowPrefixes(commands, scripts, manager).map(rule);
 }
 
 const isMapping = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v);

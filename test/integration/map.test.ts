@@ -30,7 +30,7 @@ describe('buildMap — files read (BR2, BR4, AC2)', () => {
     }
     await buildMap({ cwd: p.dir });
     const m = await mapFile(p);
-    expect(m.version).toBe(1);
+    expect(m.version).toBe(2);
     expect(m.files.map((f) => f.path)).toEqual([...CODE_FIXTURE_SOURCES]);
   });
 
@@ -85,13 +85,14 @@ describe('buildMap — files read (BR2, BR4, AC2)', () => {
     expect(paths).not.toContain('src/lib/storage.js');
   });
 
-  it('AC2 (BR2): stack.yaml source_globs decide which files are read', async () => {
+  // Changed for git-required init (BR6, AC7): the map reads the default globs only; a leftover stack.yaml source_globs is ignored.
+  it('AC7 (BR2): a leftover stack.yaml source_globs is ignored — the default globs decide', async () => {
     const p = await project();
-    const profile = parse(await readFile(path.join(REPO_ROOT, 'tech', 'frameworks', 'react-native', 'stack.yaml'), 'utf8')) as Record<string, unknown>;
+    const profile = parse(await readFile(path.join(REPO_ROOT, 'fixtures', 'legacy', 'react-native-stack.yaml'), 'utf8')) as Record<string, unknown>;
     profile.source_globs = ['src/features/**/*.{ts,tsx}'];
     await writeText(p.abs('.maestrokit/stack.yaml'), stringify(profile));
     await buildMap({ cwd: p.dir });
-    expect((await mapFile(p)).files.map((f) => f.path)).toEqual(CODE_FIXTURE_SOURCES.filter((f) => f.startsWith('src/features/')));
+    expect((await mapFile(p)).files.map((f) => f.path)).toEqual([...CODE_FIXTURE_SOURCES]);
   });
 
   it('AC2 (BR9): knowledgeDir writes <dir>/map/files.json', async () => {

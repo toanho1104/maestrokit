@@ -3,7 +3,9 @@ name: rn-core
 description: Core React Native rules (components, lists, effects, platforms, theming, screen states, security, accessibility, startup). Project conventions win; these are defaults.
 kind: core
 tier: 2
-version: 1.2.0
+version: 1.3.0
+detect:
+  - { manifest: package.json, dependency: react-native }
 frameworks: [react-native]
 libraries: [react-native]
 inspired_by: [callstackincubator/agent-skills react-native-best-practices (MIT), expo/skills native-ui + data-fetching (MIT)]

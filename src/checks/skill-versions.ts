@@ -4,9 +4,10 @@ import { execa } from 'execa';
 import semver from 'semver';
 import { glob } from 'tinyglobby';
 import { splitFrontmatter } from '../core/frontmatter.js';
+import { DetectRuleSchema } from '../core/schemas/skill.js';
 
 export type SkillVersionProblem =
-  | { readonly kind: 'missing-version' | 'invalid-version'; readonly skill: string; readonly dir: string }
+  | { readonly kind: 'missing-version' | 'invalid-version' | 'invalid-detect'; readonly skill: string; readonly dir: string }
   | {
       readonly kind: 'not-bumped';
       readonly skill: string;
@@ -41,6 +42,14 @@ function frontmatterField(text: string, key: string): string | undefined {
   const value = (data as Record<string, unknown>)[key];
   if (typeof value === 'string') return value;
   return typeof value === 'number' ? String(value) : undefined;
+}
+
+/** `detect:` absent, or a non-empty list of valid rules (BR4). */
+function detectValid(text: string): boolean {
+  const data = splitFrontmatter(text)?.data;
+  if (typeof data !== 'object' || data === null || !('detect' in data)) return true;
+  const detect = (data as Record<string, unknown>).detect;
+  return Array.isArray(detect) && detect.length > 0 && detect.every((rule) => DetectRuleSchema.safeParse(rule).success);
 }
 
 async function git(cwd: string, args: readonly string[]): Promise<{ ok: boolean; stdout: string }> {
@@ -79,6 +88,7 @@ export async function checkSkillVersions(repo: string): Promise<SkillVersionRepo
       problems.push({ kind: 'invalid-version', skill, dir });
       continue;
     }
+    if (!detectValid(text)) problems.push({ kind: 'invalid-detect', skill, dir });
     if (tag === null) continue;
     const released = await git(repo, ['show', `${tag}:${file}`]);
     if (!released.ok) continue; // added after the release

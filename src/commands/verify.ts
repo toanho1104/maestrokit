@@ -12,7 +12,9 @@ const LINE_MAX = 160;
 function stepLines(s: VerifyStep): string[] {
   if (s.status === 'skipped') {
     if (s.note === undefined) return [`– ${s.name} skipped`];
-    return [s.note.startsWith('covered by') ? `– ${s.name} ${s.note}` : `– ${s.name} skipped (${s.note})`];
+    if (s.note.startsWith('covered by')) return [`– ${s.name} ${s.note}`];
+    if (s.note.startsWith('no command')) return [`– ${s.name}: ${s.note}`];
+    return [`– ${s.name} skipped (${s.note})`];
   }
   if (s.status === 'no-tests') return [`– ${s.name} no tests`];
   if (s.status === 'pass') return [s.preExisting > 0 ? `✔ ${s.name}: ${String(s.preExisting)} pre-existing (ignored)` : `✔ ${s.name}`];

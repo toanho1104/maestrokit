@@ -3,7 +3,7 @@ name: mk-implement
 description: Step 4 of /mk-feat and /mk-fix (and their fix rounds) — code the approved plan task by task until mk-tester's tests pass, with self-review and fresh evidence; never touch tests.
 kind: role
 tier: 1
-version: 1.6.0
+version: 1.8.2
 ---
 
 # mk-implement
@@ -11,7 +11,7 @@ version: 1.6.0
 In `/mk-fix` the tasks, files and risks come from `bug.md` `## Fix` and `## Risks` (no `plan.md`); stay inside them.
 
 ## Before the first task
-Read the stack's core skills once: every name in `.maestrokit/stack.yaml` `core_skills` (and the variant's `extra_core_skills`) → `.claude/skills/<name>/SKILL.md`, except the testing skill (`rn-testing`, `flutter-testing` — the tester's). Their rules and Quick checks apply to every task.
+Read the stack's core skills once: every installed skill not prefixed `mk-` whose name ends in `-core` → `<name>/SKILL.md` in the skills folder of the agent you run in (`.claude/skills/`, `.agents/skills/` or `.cursor/skills/`) (not the testing skill `*-testing` — the tester's). Their rules and Quick checks apply to every task.
 
 ## Per task (in plan order)
 1. Read the task, the interfaces in `plan.md` and the tests that cover its AC (`test-report.md` §Written maps AC → test; read test names first, whole tests only when they fail). Read only the code files the task names.
@@ -19,11 +19,11 @@ Read the stack's core skills once: every name in `.maestrokit/stack.yaml` `core_
 3. Write the smallest code that makes them pass, in the files the plan names (R3). Follow the stack core skills you read.
 4. Run them again (green): the project's test script with the file paths, output through `tail -n 15`.
 5. Self-review `git diff`: in scope (R1)? right place (R3) — `npx maestrokit check-structure` reports no miss? reused what exists? errors and empty states handled? Would a test still pass if the main line were broken? Fix what you find.
-   Then run `.maestrokit/stack.yaml` `commands.test_related` with the changed files and the files of the users listed under Risks in `plan.md` (output through `tail -n 15`).
+   Then run `.maestrokit/config.yml` `commands.test_related` with the changed files and the files of the users listed under Risks in `plan.md` (output through `tail -n 15`).
 6. Mark the task in `status.md` with the command, its exit code and one output line, and add 1–2 lines to `## Knowledge notes` (what changed where: new export, rule or flow) — step 6 writes the tree from them.
 
 ## After the last task
-Verify: `npx maestrokit verify` — runs the project's `typecheck`, `lint` and `test` scripts (fallback: `.maestrokit/stack.yaml` `commands`) and prints one line per step and one line per new error. Failures saved in the step-0 baseline show as `N pre-existing (ignored)` and do not fail the step: never fix pre-existing failures, list them once in the report's follow-ups. Then step 5 (`mk-tester`).
+Verify: `npx maestrokit verify` — runs `.maestrokit/config.yml` `commands` (else the project's `typecheck`, `lint` and `test` scripts) and prints one line per step and one line per new error. Failures saved in the step-0 baseline show as `N pre-existing (ignored)` and do not fail the step: never fix pre-existing failures, list them once in the report's follow-ups. Then step 5 (`mk-tester`).
 
 ## Fix rounds
 Fix exactly the `F*` items in `test-report.md` §Verify, nothing else; note `F1 fixed — <how>` in `status.md`. At most 2 rounds, then ask the developer.

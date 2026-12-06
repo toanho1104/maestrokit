@@ -3,7 +3,9 @@ name: ts-core
 description: Core TypeScript rules for any .ts/.tsx file (types, narrowing, assertions, imports, errors). Project conventions win; these are defaults.
 kind: core
 tier: 2
-version: 1.0.0
+version: 1.1.0
+detect:
+  - { files: [.ts, .tsx, .mts, .cts], min_share: 10 }
 language: typescript          # any framework using TypeScript
 libraries: [typescript]
 inspired_by: [Google TypeScript Style Guide (CC-BY 3.0), wshobson/agents typescript-pro (MIT)]

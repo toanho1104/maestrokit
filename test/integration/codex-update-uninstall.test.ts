@@ -10,7 +10,7 @@ import {
 import { gitExcludePath, gitStatus } from '../helpers/git.js';
 import { setupProject, type ProjectSetup, type SetupOptions } from '../helpers/project.js';
 import { exists, readJson, removeDir, REPO_ROOT, writeText, type FixtureName } from '../helpers/temp.js';
-import { initWith, projectState, uninstallIn, updateIn } from '../helpers/update.js';
+import { addSkills, initWith, projectState, uninstallIn, updateIn } from '../helpers/update.js';
 
 // Codex support — update / uninstall with Codex files (BR1, BR4; AC1 old record, AC4, AC7).
 
@@ -95,7 +95,9 @@ describe('update / uninstall round trip (AC7)', () => {
   it('AC7: codex update → agents kept, Codex files refreshed, a user-edited Codex skill is kept; no .claude/', async () => {
     const s = await project();
     await initAgents(s.projectDir, ['codex'], { version: OLD });
-    const edited = '.agents/skills/mk-plan/SKILL.md';
+    await addSkills(s.projectDir, ['rn-core'], { version: OLD }); // Changed for git-required init: stack skills come after init
+    // Changed for step skills out (BR4): mk-plan is a step file now; the user-edited Codex skill is a stack skill.
+    const edited = '.agents/skills/rn-core/SKILL.md';
     await writeFile(abs(s.projectDir, edited), 'my own plan\n');
     const feat = await text(s.projectDir, '.agents/skills/mk-feat/SKILL.md');
     const { result } = await updateIn(s.projectDir);

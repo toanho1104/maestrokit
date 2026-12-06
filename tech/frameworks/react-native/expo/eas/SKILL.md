@@ -3,7 +3,9 @@ name: eas
 description: EAS Build, Submit and Update rules for Expo projects — eas.json profiles, runtime version and channel compatibility, when an OTA update is allowed, versioning, secrets, and the approval rule for anything that publishes. Project conventions win; safety rules are fixed.
 kind: core
 tier: 2
-version: 1.1.0
+version: 1.2.0
+detect:
+  - { manifest: package.json, dependency: expo }
 frameworks: [react-native]
 variant: expo
 inspired_by: [expo/skills eas-update, eas-app-stores, expo-dev-client (MIT)]

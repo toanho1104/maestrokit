@@ -1,4 +1,4 @@
-import { buildMap, mapPath, topImported } from '../core/code-map.js';
+import { buildMap, codeMapDir, mapPath, topImported } from '../core/code-map.js';
 import { symbols, type Io } from '../lib/output.js';
 
 const TOP_EXPORTS_SHOWN = 5;
@@ -17,11 +17,12 @@ export async function mapCommand(o: { cwd: string; io: Io; knowledge?: string; j
   for (const w of r.warnings) o.io.stderr.write(`${symbols.warning} ${w}\n`);
   const most = top === undefined ? undefined : topImported(r.map, top);
   if (o.json) {
-    const data = { files: r.map.files.length, reRead: r.reRead, reader: r.map.reader, ...(most === undefined ? {} : { top: most }) };
+    const data = { files: r.map.files.length, reRead: r.reRead, reader: r.map.reader, mdWritten: r.mdWritten, mdDeleted: r.mdDeleted, ...(most === undefined ? {} : { top: most }) };
     o.io.stdout.write(`${JSON.stringify(data)}\n`);
     return 0;
   }
   o.io.stdout.write(`map: ${String(r.map.files.length)} files, ${String(r.reRead)} re-read (${r.map.reader} reader) → ${mapPath(o.cwd, o.knowledge)}\n`);
+  o.io.stdout.write(`code map: ${String(r.mdWritten)} md written, ${String(r.mdDeleted)} deleted → ${codeMapDir(o.cwd, o.knowledge)}\n`);
   if (most !== undefined) {
     o.io.stdout.write('Most imported:\n');
     for (const t of most) {

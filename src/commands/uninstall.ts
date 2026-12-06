@@ -32,7 +32,7 @@ export interface UninstallSummary {
 export const CONFIRM_QUESTION = 'Remove maestrokit and .maestrokit/ (knowledge tree, specs)?';
 
 /** Top folders init creates for the agents; removed only when left empty. */
-const AGENT_DIRS = ['.claude', '.agents', '.codex'];
+const AGENT_DIRS = ['.claude', '.agents', '.codex', '.cursor'];
 const inAgentDir = (folder: string): boolean => AGENT_DIRS.some((d) => folder === d || folder.startsWith(`${d}/`));
 
 /** Parent folders of `rel`, deepest first. */

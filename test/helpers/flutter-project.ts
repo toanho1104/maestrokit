@@ -1,12 +1,12 @@
 import { chmod, mkdir, readFile, rm, writeFile } from 'node:fs/promises';
 import path from 'node:path';
-import { FLUTTER_APP_PUBSPEC, FLUTTER_PROFILE_PATH, MAIN_DART } from './pubspec.js';
+import { FLUTTER_APP_PUBSPEC, MAIN_DART } from './pubspec.js';
 import { makeTempDir, REPO_ROOT } from './temp.js';
 
 /**
  * Temp Flutter apps for `verify` (Flutter verify). No src/ imports.
  *
- * Layout: `<root>/project` (pubspec.yaml, lib/main.dart, `.maestrokit/stack.yaml` = the shipped Flutter profile, no package.json),
+ * Layout: `<root>/project` (pubspec.yaml, lib/main.dart, `.maestrokit/config.yml` with `FLUTTER_CONFIG` commands, no package.json),
  * `<root>/bin` (a fake `flutter` for sh and cmd.exe — put it first on PATH), `<root>/out` (what the fake prints).
  * `flutter <sub> …` appends `<sub> <args…>` to `<root>/flutter.log`, prints `out/<sub>.txt` and exits with `out/<sub>.code`
  * (default: 1 when it printed something, else 0). No output file → a passing run of that subcommand.
@@ -24,6 +24,20 @@ process.stdout.write(text);
 const code = fs.existsSync(codeFile) ? Number(fs.readFileSync(codeFile, 'utf8').trim()) : fs.existsSync(out) && text.trim() !== '' ? 1 : 0;
 process.exit(code);
 `;
+
+/**
+ * config.yml with the Flutter commands (what the old Flutter profile seeded: lint `flutter analyze`, typecheck covered by lint,
+ * test `flutter test`). Changed for git-required init (BR6): verify has no stack.yaml step; the commands come from config.yml.
+ */
+export const FLUTTER_CONFIG = [
+  'keepSpecs: 0',
+  'language: auto',
+  'commands:',
+  '  lint: flutter analyze',
+  '  typecheck: { skip: covered by lint }',
+  '  test: flutter test',
+  '',
+].join('\n');
 
 export interface FlutterProject {
   readonly root: string;
@@ -49,7 +63,7 @@ export async function setupFlutterProject(options: { pubspec?: string } = {}): P
   for (const d of [path.join(dir, '.maestrokit'), path.join(dir, 'lib'), binDir, outDir]) await mkdir(d, { recursive: true });
   await writeFile(path.join(dir, 'pubspec.yaml'), options.pubspec ?? FLUTTER_APP_PUBSPEC);
   await writeFile(path.join(dir, 'lib', 'main.dart'), MAIN_DART);
-  await writeFile(path.join(dir, '.maestrokit', 'stack.yaml'), await readFile(FLUTTER_PROFILE_PATH, 'utf8'));
+  await writeFile(path.join(dir, '.maestrokit', 'config.yml'), FLUTTER_CONFIG);
 
   await writeFile(path.join(binDir, 'flutter.js'), FLUTTER_JS);
   const unix = path.join(binDir, 'flutter');

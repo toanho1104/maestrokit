@@ -2,12 +2,12 @@ import { readFile } from 'node:fs/promises';
 import { writeFileAtomic } from './atomic-write.js';
 import path from 'node:path';
 import { glob } from 'tinyglobby';
-import { parse } from 'yaml';
 import { loadReader, type ExportFact, type ImportFact } from './code/reader.js';
 import { resolveImport, type ResolveContext } from './code/resolve.js';
 import { gitBlobSha } from './hash.js';
 import { readPubspec } from './project.js';
 import { DEFAULT_KNOWLEDGE_DIR } from './knowledge-dir.js';
+import { renderFolders, writeCodeMapMd } from './code-map-md.js';
 
 export interface MapEntry {
   readonly path: string;
@@ -17,7 +17,7 @@ export interface MapEntry {
 }
 
 export interface CodeMap {
-  readonly version: 1;
+  readonly version: 2;
   readonly reader: string;
   readonly files: MapEntry[];
 }
@@ -25,17 +25,6 @@ export interface CodeMap {
 const SHA_LENGTH = 12;
 const DEFAULT_GLOBS = ['**/*.{ts,tsx,js,jsx}'];
 const IGNORE = ['**/node_modules/**', 'ios/**', 'android/**', 'dist/**', 'build/**'];
-
-async function sourceGlobs(cwd: string, fallback: readonly string[]): Promise<string[]> {
-  try {
-    const data = parse(await readFile(path.join(cwd, '.maestrokit', 'stack.yaml'), 'utf8')) as { source_globs?: unknown } | null;
-    const globs = data?.source_globs;
-    if (Array.isArray(globs) && globs.every((g) => typeof g === 'string') && globs.length > 0) return globs;
-  } catch {
-    // no stack profile
-  }
-  return [...fallback];
-}
 
 /** pubspec `name` when it is a string; missing or invalid pubspec → null. */
 async function dartPackageName(cwd: string): Promise<string | null> {
@@ -70,10 +59,15 @@ export function mapPath(cwd: string, knowledgeDir?: string): string {
   return path.resolve(cwd, knowledgeDir ?? DEFAULT_KNOWLEDGE_DIR, 'map', 'files.json');
 }
 
+/** `<knowledge>/code-map/`: one md per source folder. */
+export function codeMapDir(cwd: string, knowledgeDir?: string): string {
+  return path.resolve(cwd, knowledgeDir ?? DEFAULT_KNOWLEDGE_DIR, 'code-map');
+}
+
 async function previous(file: string): Promise<CodeMap | null> {
   try {
     const data = JSON.parse(await readFile(file, 'utf8')) as CodeMap;
-    return data.version === 1 && Array.isArray(data.files) ? data : null;
+    return data.version === 2 && Array.isArray(data.files) ? data : null;
   } catch {
     return null;
   }
@@ -81,7 +75,7 @@ async function previous(file: string): Promise<CodeMap | null> {
 
 /** Project-relative POSIX paths of the source files the map reads, sorted. */
 async function sourceFiles(cwd: string, reader: { readonly extensions: readonly string[]; readonly defaultGlobs?: readonly string[] }): Promise<string[]> {
-  return (await glob(await sourceGlobs(cwd, reader.defaultGlobs ?? DEFAULT_GLOBS), { cwd, ignore: IGNORE, onlyFiles: true, dot: false }))
+  return (await glob([...(reader.defaultGlobs ?? DEFAULT_GLOBS)], { cwd, ignore: IGNORE, onlyFiles: true, dot: false }))
     .filter((f) => reader.extensions.includes(path.posix.extname(f)))
     .sort();
 }
@@ -91,10 +85,23 @@ export async function countSourceFiles(cwd: string): Promise<number> {
   return (await sourceFiles(cwd, await loadReader(cwd))).length;
 }
 
-/** The `n` files imported by the most other files: importer count desc, then path asc; never-imported files left out. */
+const TEST_DIRS = new Set(['test', 'tests', '__tests__', 'integration_test', 'test_driver', 'e2e']);
+const TEST_NAME = /\.(?:test|spec)\.[^/]+$|_test\.dart$/;
+
+/** A test file: under a test folder (`test/`, `__tests__/`, `e2e/`…) or named `*.test.*`, `*.spec.*`, `*_test.dart`. */
+export function isTestFile(file: string): boolean {
+  const parts = file.split('/');
+  return parts.slice(0, -1).some((p) => TEST_DIRS.has(p)) || TEST_NAME.test(parts.at(-1) ?? '');
+}
+
+/**
+ * The `n` app files imported by the most other app files: importer count desc, then path asc; never-imported files
+ * left out. Test files are neither listed nor counted as importers (the list feeds the knowledge tree's shared helpers).
+ */
 export function topImported(map: CodeMap, n: number): { file: string; importers: number; exports: string[] }[] {
   const importers = new Map<string, Set<string>>();
   for (const f of map.files) {
+    if (isTestFile(f.path)) continue;
     for (const i of f.imports) {
       if (i.resolved === null || i.resolved === f.path) continue;
       const set = importers.get(i.resolved) ?? new Set<string>();
@@ -103,14 +110,17 @@ export function topImported(map: CodeMap, n: number): { file: string; importers:
     }
   }
   return map.files
-    .filter((f) => (importers.get(f.path)?.size ?? 0) > 0)
+    .filter((f) => !isTestFile(f.path) && (importers.get(f.path)?.size ?? 0) > 0)
     .map((f) => ({ file: f.path, importers: importers.get(f.path)?.size ?? 0, exports: f.exports.map((e) => e.name) }))
     .sort((a, b) => b.importers - a.importers || (a.file < b.file ? -1 : a.file > b.file ? 1 : 0))
     .slice(0, n);
 }
 
 /** Reads the project's source files into `<knowledge>/map/files.json`, re-reading only changed files. */
-export async function buildMap(o: { cwd: string; knowledgeDir?: string }): Promise<{ map: CodeMap; reRead: number; warnings: string[] }> {
+export async function buildMap(o: {
+  cwd: string;
+  knowledgeDir?: string;
+}): Promise<{ map: CodeMap; reRead: number; warnings: string[]; mdWritten: number; mdDeleted: number }> {
   const reader = await loadReader(o.cwd);
   const files = await sourceFiles(o.cwd, reader);
   const out = mapPath(o.cwd, o.knowledgeDir);
@@ -142,13 +152,15 @@ export async function buildMap(o: { cwd: string; knowledgeDir?: string }): Promi
       imports: facts.imports.map((i) => ({ specifier: i.specifier, names: i.names, resolved: resolveImport(file, i.specifier, ctx) })),
     });
   }
-  const map: CodeMap = { version: 1, reader: reader.id, files: entries };
+  const map: CodeMap = { version: 2, reader: reader.id, files: entries };
   const text = `${JSON.stringify(map, null, 2)}\n`;
   const before = await readFile(out, 'utf8').catch(() => null);
   if (before !== text) {
     await writeFileAtomic(out, text);
   }
-  return { map, reRead, warnings: tsconfig.warning === undefined ? [] : [tsconfig.warning] };
+  // the md code map is rendered from the map in memory; only changed md files are written
+  const md = await writeCodeMapMd(codeMapDir(o.cwd, o.knowledgeDir), renderFolders(map));
+  return { map, reRead, warnings: tsconfig.warning === undefined ? [] : [tsconfig.warning], mdWritten: md.written, mdDeleted: md.deleted };
 }
 
 /** Where `name` is exported and which files import it, one level of re-export followed. */

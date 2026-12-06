@@ -12,8 +12,8 @@ import {
   computeInstallSet,
   CONFIG_PATH,
   excludeEntries as excludeEntriesFor,
+  plural,
   RECORD_PATH,
-  stackLabel,
   type SetFile,
 } from '../core/install-set.js';
 import { readInstallRecord } from '../core/install-record.js';
@@ -31,6 +31,10 @@ export interface UpdateOptions {
   /** Content tree to install from; default = the package root. */
   readonly contentRoot?: string;
   readonly now?: () => Date;
+  /** Stack skills to add (`skills add`); they join the record's `skills`. */
+  readonly addSkills?: readonly string[];
+  /** No summary lines on stdout (the caller prints its own). */
+  readonly silent?: boolean;
 }
 
 export interface UpdateSummary {
@@ -59,7 +63,7 @@ async function diskSha(dir: string, rel: string): Promise<string | null> {
 }
 
 /** Folders init creates and update may remove when they are left empty. */
-export const MANAGED_DIRS = ['.claude', '.maestrokit', '.agents', '.codex'] as const;
+export const MANAGED_DIRS = ['.claude', '.maestrokit', '.agents', '.codex', '.cursor'] as const;
 const managed = (folder: string): boolean => MANAGED_DIRS.some((d) => folder.startsWith(`${d}/`));
 
 /** Parent folders of `rel`, deepest first. */
@@ -69,6 +73,9 @@ function folders(rel: string): string[] {
   return out;
 }
 
+/** Skill folder of a recorded file (`.claude/skills/<name>/…`, `.agents/skills/<name>/…`, `.cursor/skills/<name>/…`). */
+const SKILL_DIR = /^\.(?:claude|agents|cursor)\/skills\/([^/]+)\//;
+
 /** `maestrokit update [--force]`: moves an installed project to this package's files. */
 export async function runUpdate(o: UpdateOptions): Promise<UpdateSummary> {
   const dir = o.cwd;
@@ -77,7 +84,13 @@ export async function runUpdate(o: UpdateOptions): Promise<UpdateSummary> {
   if (o.signal.aborted) throw new MaestroError('INTERRUPTED', 'Interrupted — nothing was changed');
 
   const agents = recordAgents(record.agents);
-  const set = await computeInstallSet(dir, o.contentRoot ?? o.pkg.root, agents);
+  // stack skills: the record's, the skill folders an older install placed from its stack profile, and the added ones
+  // (`mk-` folders are flows or old step skills, never stack skills)
+  const placed = record.files.map((f) => SKILL_DIR.exec(f.path)?.[1]).filter((n): n is string => n !== undefined && !n.startsWith('mk-'));
+  const skills = [...new Set([...(record.skills ?? []), ...placed, ...(o.addSkills ?? [])])].sort();
+  const set = await computeInstallSet(dir, o.contentRoot ?? o.pkg.root, agents, skills);
+  const shipped = new Set(set.items.map((i) => path.posix.basename(i.target)));
+  const keptSkills = skills.filter((name) => shipped.has(name));
   const recorded = new Map(record.files.map((f) => [f.path, f]));
   const target = new Map(set.files.map((f) => [f.path, f]));
 
@@ -85,6 +98,7 @@ export async function runUpdate(o: UpdateOptions): Promise<UpdateSummary> {
   const added: SetFile[] = [];
   const removed: string[] = [];
   const kept: string[] = [];
+  const keptUnused: string[] = []; // changed by the user but no longer shipped: nothing reads them any more
   const conflicts: string[] = [];
   const nextFiles: { path: string; sha256: string }[] = [];
 
@@ -115,11 +129,13 @@ export async function runUpdate(o: UpdateOptions): Promise<UpdateSummary> {
     if (onDisk === null) continue; // already gone
     if (onDisk !== old.sha256 && !o.force) {
       kept.push(old.path);
+      keptUnused.push(old.path);
       nextFiles.push(old);
       continue;
     }
     removed.push(old.path);
   }
+  // config.yml is the developer's: never rewritten by update
   const config = recorded.get(CONFIG_PATH);
   if (config !== undefined) nextFiles.push(config);
   nextFiles.sort(byPath);
@@ -137,7 +153,7 @@ export async function runUpdate(o: UpdateOptions): Promise<UpdateSummary> {
     agentsMd = { path: AGENTS_MD, created: record.agentsMd?.created ?? current === null };
   }
   const excludeEntries = excludeEntriesFor(set.project, set.items, settingsPlan?.path ?? null, agentsMd?.created === true ? [AGENTS_MD] : []);
-  const sameStack = JSON.stringify(record.stack) === JSON.stringify(set.stack === null ? null : { id: set.stack.id, variant: set.stack.variant });
+  const sameStack = record.stack === null; // a stack-profile install is rewritten once with `stack: null`
   const sameExclude = JSON.stringify(record.excludeEntries) === JSON.stringify(excludeEntries);
   const nothingToDo =
     record.packageVersion === o.pkg.version &&
@@ -147,11 +163,12 @@ export async function runUpdate(o: UpdateOptions): Promise<UpdateSummary> {
     added.length === 0 &&
     removed.length === 0 &&
     agentsMdText === null &&
-    settingsPlan?.kind !== 'write';
+    settingsPlan?.kind !== 'write' &&
+    JSON.stringify(record.skills ?? []) === JSON.stringify(keptSkills);
   const summary = {
     from: record.packageVersion,
     to: o.pkg.version,
-    stack: set.stack === null ? null : { id: set.stack.id, variant: set.stack.variant },
+    stack: null,
     updated: updated.map((f) => f.path),
     added: added.map((f) => f.path),
     removed,
@@ -159,7 +176,7 @@ export async function runUpdate(o: UpdateOptions): Promise<UpdateSummary> {
     conflicts,
   };
   if (nothingToDo) {
-    o.io.stdout.write(`Already up to date (maestrokit ${o.pkg.version}).\n`);
+    if (o.silent !== true) o.io.stdout.write(`Already up to date (maestrokit ${o.pkg.version}).\n`);
     return { ...summary, upToDate: true };
   }
 
@@ -184,6 +201,7 @@ export async function runUpdate(o: UpdateOptions): Promise<UpdateSummary> {
     ...(settings === undefined ? {} : { settings }),
     agents,
     ...(agentsMd === undefined ? {} : { agentsMd }),
+    ...(keptSkills.length === 0 ? {} : { skills: keptSkills }),
   };
 
   const changes = new FileChanges(dir);
@@ -234,14 +252,13 @@ export async function runUpdate(o: UpdateOptions): Promise<UpdateSummary> {
 
   const lines = [
     `${symbols.success} maestrokit ${summary.from} → ${summary.to} updated`,
-    `  Stack: ${stackLabel(summary.stack)}`,
     `  ${String(updated.length)} updated · ${String(added.length)} added · ${String(removed.length)} removed`,
     ...kept.map((p) => `  kept (you changed it): ${p}`),
     ...conflicts.map((p) => `  kept (not installed by maestrokit): ${p}`),
   ];
   if (kept.length > 0 || conflicts.length > 0) lines.push('Run maestrokit update --force to replace them.');
-  for (const w of set.warnings) o.io.stderr.write(`${symbols.warning} ${w}\n`);
+  if (keptUnused.length > 0) lines.push(`${plural(keptUnused.length, 'kept file')} no longer shipped: the flows no longer read them; --force removes them.`);
   if (settingsPlan?.kind === 'skip') o.io.stderr.write(`${symbols.warning} ${settingsPlan.warning}\n`);
-  o.io.stdout.write(`${lines.join('\n')}\n`);
+  if (o.silent !== true) o.io.stdout.write(`${lines.join('\n')}\n`);
   return { ...summary, upToDate: false };
 }

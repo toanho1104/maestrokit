@@ -20,7 +20,8 @@ describe('loadCatalog on the repo content', () => {
     for (const name of await processSkillNames()) expect(catalog.skillsByName.has(name), name).toBe(true);
   });
 
-  it('AC1/AC2: every stack skill named in stack.yaml (bare and expo) resolves by name', async () => {
+  // Changed for git-required init (BR5): the names come from the legacy profile (fixtures/legacy/); update keeps these skills.
+  it('AC1/AC2: every stack skill an old RN install held (bare and expo) resolves by name', async () => {
     const catalog = await loadCatalog(REPO_ROOT);
     for (const name of [...(await stackSkillNames('bare')), ...(await stackSkillNames('expo'))]) {
       expect(catalog.skillsByName.has(name), name).toBe(true);

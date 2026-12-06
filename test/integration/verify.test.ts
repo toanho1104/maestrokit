@@ -112,20 +112,19 @@ describe('runVerify — fallbacks (BR2, AC3)', () => {
     expect(await p.steps()).toEqual(['typecheck CI=true', 'test CI=true']);
   });
 
-  it('AC3: missing typecheck script → stack.yaml commands.typecheck runs', async () => {
+  // Changed for git-required init (BR6, AC7): the legacy stack.yaml step is dropped — a leftover stack.yaml command never runs.
+  it('AC7: missing typecheck script → a leftover stack.yaml commands.typecheck does not run (skipped, no command)', async () => {
     const p = await project({ scripts: { lint: PASSING_SCRIPTS.lint!, test: PASSING_SCRIPTS.test! }, stackCommands: STACK });
     const r = await verify(p.dir);
-    const tc = r.steps.find((s) => s.name === 'typecheck');
-    expect(tc).toMatchObject({ status: 'pass', exitCode: 0 });
-    expect(tc?.command).toContain('typecheck-fb');
-    expect(await p.steps()).toEqual(['typecheck-fb CI=true', 'lint CI=true', 'test CI=true']);
+    expect(r.steps.find((s) => s.name === 'typecheck')).toMatchObject({ status: 'skipped', command: null });
+    expect(await p.steps()).toEqual(['lint CI=true', 'test CI=true']);
   });
 
-  it('AC3: missing test script → stack.yaml commands.test_all runs (not test_related)', async () => {
+  it('AC7: missing test script → a leftover stack.yaml commands.test_all does not run', async () => {
     const p = await project({ scripts: { typecheck: PASSING_SCRIPTS.typecheck!, lint: PASSING_SCRIPTS.lint! }, stackCommands: STACK });
     const r = await verify(p.dir);
-    expect(r.steps.find((s) => s.name === 'test')?.command).toContain('test-fb');
-    expect(await p.steps()).toEqual(['typecheck CI=true', 'lint CI=true', 'test-fb CI=true']);
+    expect(r.steps.find((s) => s.name === 'test')).toMatchObject({ status: 'skipped', command: null });
+    expect(await p.steps()).toEqual(['typecheck CI=true', 'lint CI=true']);
   });
 
   it('AC3: missing lint script and stack lint needs {files} → lint skipped', async () => {
@@ -135,12 +134,7 @@ describe('runVerify — fallbacks (BR2, AC3)', () => {
     expect(await p.steps()).not.toContain('lint-fb CI=true');
   });
 
-  it('AC3: a failing fallback command fails the step', async () => {
-    const p = await project({ scripts: { lint: PASSING_SCRIPTS.lint!, test: PASSING_SCRIPTS.test! }, stackCommands: { ...STACK, typecheck: step('typecheck-fb', 4, 2) } });
-    const r = await verify(p.dir);
-    expect(r.ok).toBe(false);
-    expect(r.steps.find((s) => s.name === 'typecheck')).toMatchObject({ status: 'fail', exitCode: 4 });
-  });
+  // Removed for git-required init (BR6): "a failing fallback command fails the step" — there is no stack.yaml fallback.
 
   it('AC3: a package.json script wins over stack.yaml', async () => {
     const p = await project({ scripts: PASSING_SCRIPTS, stackCommands: STACK });

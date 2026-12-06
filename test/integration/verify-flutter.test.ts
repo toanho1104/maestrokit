@@ -7,12 +7,12 @@ import { BASELINE_FILE } from '../../src/core/verify-baseline.js';
 import { runVerify } from '../../src/core/verify.js';
 import { recorded, setupFlutterProject, type FlutterProject } from '../helpers/flutter-project.js';
 import { createTestIo } from '../helpers/io.js';
-import { INVALID_YAML_PUBSPEC } from '../helpers/pubspec.js';
+import { FLUTTER_PROFILE_PATH, INVALID_YAML_PUBSPEC } from '../helpers/pubspec.js';
 import { exists, removeDir } from '../helpers/temp.js';
 import { PASSING_SCRIPTS, pathWith, setupVerifyProject } from '../helpers/verify-project.js';
 
-// Flutter verify. A Flutter app installed by init: no package.json, `.maestrokit/stack.yaml` = the shipped
-// Flutter profile, and a fake `flutter` first on PATH that prints recorded output (no Flutter SDK in CI; a manual run checks the real one).
+// Flutter verify. A Flutter app: no package.json, `.maestrokit/config.yml` with the Flutter commands (changed for git-required init
+// BR6: no stack.yaml step any more), and a fake `flutter` first on PATH that prints recorded output (no Flutter SDK in CI; a manual run checks the real one).
 const cleanup: string[] = [];
 let savedPath: string | undefined;
 beforeEach(() => {
@@ -48,7 +48,7 @@ function withExtraIssue(analyze: string): string {
 }
 
 describe('verify in a Flutter app — commands (BR1, AC1)', () => {
-  it('AC1: no package.json + Flutter stack.yaml → `flutter analyze` then `flutter test`, shown in --json command', async () => {
+  it('AC1: no package.json + config.yml Flutter commands → `flutter analyze` then `flutter test`, shown in --json command', async () => {
     const p = await flutterApp();
     const r = await run(p.dir, { json: true });
     expect(r.code).toBe(0);
@@ -80,15 +80,15 @@ describe('verify in a Flutter app — typecheck covered by lint (BR2, AC2)', () 
     expect((await p.calls()).filter((c) => !/^(analyze|test)\b/.test(c))).toEqual([]);
   });
 
-  it('AC2: RN project (stack.yaml without the key, no typecheck script) unchanged → `– typecheck skipped`, no note', async () => {
+  // Changed in stack-free core (requirements §User-visible behavior): a step with no command anywhere gets the "no command" note.
+  it('AC2: RN project (stack.yaml without the key, no typecheck script) → `– typecheck: no command — …`, not covered by lint', async () => {
     const v = await setupVerifyProject({ scripts: { lint: PASSING_SCRIPTS.lint!, test: PASSING_SCRIPTS.test! }, stackCommands: { lint: 'node step.js lint-fb {files}' } });
     cleanup.push(v.root);
     process.env.PATH = pathWith(v.binDir);
     const text = await run(v.dir);
-    expect(lines(text.stdout)[0]).toBe('– typecheck skipped');
+    expect(lines(text.stdout)[0]).toBe('– typecheck: no command — set commands.typecheck in .maestrokit/config.yml');
     const r = await runVerify({ cwd: v.dir, signal: signal() });
-    expect(r.steps[0]).toMatchObject({ name: 'typecheck', status: 'skipped' });
-    expect(r.steps[0]).not.toHaveProperty('note');
+    expect(r.steps[0]).toMatchObject({ name: 'typecheck', status: 'skipped', note: 'no command — set commands.typecheck in .maestrokit/config.yml' });
   });
 });
 
@@ -168,7 +168,7 @@ describe('verify in a Flutter app — baseline (BR6, AC6)', () => {
 });
 
 describe('verify in a Flutter app — pubspec is never read (BR7, AC7)', () => {
-  it('AC7: invalid pubspec.yaml next to the Flutter stack.yaml → verify still runs both commands', async () => {
+  it('AC7: invalid pubspec.yaml next to the Flutter config.yml → verify still runs both commands', async () => {
     const p = await flutterApp({ pubspec: INVALID_YAML_PUBSPEC });
     const r = await run(p.dir, { json: true });
     expect(r.code).toBe(0);
@@ -190,15 +190,16 @@ describe('verify in a Flutter app — pubspec is never read (BR7, AC7)', () => {
   });
 });
 
-describe('verify in a Flutter app — profile key read from stack.yaml', () => {
-  it('BR2: without `typecheck_covered_by` in stack.yaml the old `– typecheck skipped` stays', async () => {
+// Changed for git-required init (BR6, AC7): a leftover Flutter stack.yaml (with `typecheck_covered_by`) is not read; only
+// config.yml says "covered by lint".
+describe('verify in a Flutter app — a leftover stack.yaml is ignored', () => {
+  it('AC7: no config.yml commands, a leftover Flutter stack.yaml → `– typecheck: no command — …`, flutter never run', async () => {
     const p = await flutterApp();
-    const file = path.join(p.dir, '.maestrokit', 'stack.yaml');
-    const profile = parse(await readFile(file, 'utf8')) as { commands: Record<string, unknown> };
-    delete profile.commands.typecheck_covered_by;
-    await writeFile(file, stringify(profile));
+    await writeFile(path.join(p.dir, '.maestrokit', 'config.yml'), 'keepSpecs: 0\nlanguage: auto\n');
+    await writeFile(path.join(p.dir, '.maestrokit', 'stack.yaml'), stringify(parse(await readFile(FLUTTER_PROFILE_PATH, 'utf8'))));
     const r = await run(p.dir);
-    expect(lines(r.stdout)[0]).toBe('– typecheck skipped');
+    expect(lines(r.stdout)[0]).toBe('– typecheck: no command — set commands.typecheck in .maestrokit/config.yml');
+    expect(await p.calls()).toEqual([]);
   });
 });
 

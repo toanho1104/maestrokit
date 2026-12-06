@@ -15,10 +15,11 @@ const read = async (rel: string): Promise<string> =>
 const version = (text: string): string | undefined => /^version:\s*(\S+)\s*$/m.exec(text)?.[1];
 
 describe('mk-feat reads each step skill (BR6)', () => {
-  it('AC6: a line tells the main agent to read the step skill at `.claude/skills/<skill>/SKILL.md`', async () => {
+  // Changed for step skills out (BR3): step skills are read from `.maestrokit/steps/<skill>/SKILL.md`.
+  it('AC6: a line tells the main agent to read the step skill at `.maestrokit/steps/<skill>/SKILL.md`', async () => {
     const lines = (await read(MK_FEAT)).split('\n');
-    const line = lines.find((l) => /\.claude\/skills\/<[^>]+>\/SKILL\.md/.test(l));
-    expect(line, 'no `.claude/skills/<skill>/SKILL.md` pattern').toBeDefined();
+    const line = lines.find((l) => /\.maestrokit\/steps\/<[^>]+>\/SKILL\.md/.test(l));
+    expect(line, 'no `.maestrokit/steps/<skill>/SKILL.md` pattern').toBeDefined();
     expect(line).toMatch(/\bread/i);
   });
 
@@ -31,13 +32,15 @@ describe('mk-feat reads each step skill (BR6)', () => {
     expect(text).toMatch(/compaction/i);
   });
 
-  it('AC6: step 4 reads the stack `core_skills` from `.maestrokit/stack.yaml` when the task edits app code', async () => {
+  // Changed in stack-free core (AC7, BR6): stack skills are the installed skills not prefixed `mk-`, not stack.yaml `core_skills`.
+  it('AC6: step 4 reads the core stack skills (installed, not prefixed `mk-`) when the task edits app code', async () => {
     const lines = (await read(MK_FEAT)).split('\n');
-    const line = lines.find((l) => l.includes('core_skills'));
-    expect(line, 'no line names core_skills').toBeDefined();
+    const line = lines.find((l) => /stack skills/i.test(l) && /app code/i.test(l));
+    expect(line, 'no stack-skills line').toBeDefined();
     expect(line).toMatch(/\bread/i);
-    expect(line).toContain('.maestrokit/stack.yaml');
-    expect(line).toMatch(/app code/i);
+    expect(line).toMatch(/not prefixed `mk-`/);
+    expect(line).toMatch(/core/i);
+    expect(line).toContain('*-testing');
   });
 
   it('AC6: task skills stay on demand', async () => {
@@ -50,17 +53,19 @@ describe('mk-feat reads each step skill (BR6)', () => {
     expect(text).not.toContain('load the skills named in `.maestrokit/stack.yaml` only when the task touches that code');
   });
 
+  // Changed in stack-free core (AC7, BR6): core skills = installed non-`mk-` `*-core` skills; the testing skill `*-testing` is the tester's.
   it('AC6: mk-implement reads the stack core skills before the first task, except the testing skill', async () => {
     const text = await read('shared/mk-implement/SKILL.md');
-    const line = text.split('\n').find((l) => l.includes('core_skills'));
-    expect(line, 'no line names core_skills').toBeDefined();
+    const line = text.split('\n').find((l) => l.includes('-core'));
+    expect(line, 'no line names the core skills').toBeDefined();
     expect(line).toMatch(/\bread/i);
-    expect(line).toContain('extra_core_skills');
-    expect(line).toContain('.maestrokit/stack.yaml');
-    expect(line).toMatch(/\.claude\/skills\/<[^>]+>\/SKILL\.md/);
-    expect(line).toMatch(/except the testing skill/i);
-    expect(line).toContain('rn-testing');
-    expect(line).toContain('flutter-testing');
+    expect(line).toMatch(/not prefixed `mk-`/);
+    // Changed for step skills out (BR3): a step file is the same text for both agents, so the stack-skill folder is named for each.
+    expect(line).toContain('`.claude/skills/`');
+    expect(line).toContain('`.agents/skills/`');
+    expect(line).toMatch(/(not|except) the testing skill/i);
+    expect(line).toContain('*-testing');
+    expect(line).toMatch(/tester/i);
     const lines = text.split('\n');
     const before = lines.findIndex((l) => /^## Before the first task/.test(l));
     const perTask = lines.findIndex((l) => /^## Per task/.test(l));
@@ -80,8 +85,7 @@ describe('mk-feat reads each step skill (BR6)', () => {
     const text = await read(MK_FEAT_NOTEST);
     const line = text.split('\n').find((l) => /do not (load|read)/i.test(l) && l.includes('mk-test'));
     expect(line, 'no "do not load mk-test" line').toBeDefined();
-    expect(line).toContain('rn-testing');
-    expect(line).toContain('flutter-testing');
+    expect(line).toContain('*-testing'); // stack-free core (AC7): the testing skill named by pattern, not per stack
   });
 });
 

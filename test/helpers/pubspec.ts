@@ -95,10 +95,11 @@ export const MAIN_DART = "import 'package:flutter/material.dart';\n\nvoid main()
 /** Core skills of the Flutter profile (BR2). */
 export const FLUTTER_CORE_SKILLS = ['dart-core', 'flutter-core', 'flutter-testing'] as const;
 
-export const FLUTTER_PROFILE_PATH = path.join(REPO_ROOT, 'tech', 'frameworks', 'flutter', 'stack.yaml');
+/** The Flutter / Dart stack profiles as older installs copied them (fixtures/legacy/); the package no longer ships them (git-required init BR2). */
+export const FLUTTER_PROFILE_PATH = path.join(REPO_ROOT, 'fixtures', 'legacy', 'flutter-stack.yaml');
 
 /** Dart package profile (Dart package / Flutter plugin support BR3). */
-export const DART_PROFILE_PATH = path.join(REPO_ROOT, 'tech', 'languages', 'dart', 'stack.yaml');
+export const DART_PROFILE_PATH = path.join(REPO_ROOT, 'fixtures', 'legacy', 'dart-stack.yaml');
 
 /** Stack skills installed for a Flutter plugin (BR2) and a pure Dart package (BR3). */
 export const PLUGIN_STACK_SKILLS = ['dart-core', 'flutter-testing'] as const;

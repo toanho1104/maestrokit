@@ -2,7 +2,6 @@ import { readFile } from 'node:fs/promises';
 import path from 'node:path';
 import { execa } from 'execa';
 import { describe, expect, it } from 'vitest';
-import { parse } from 'yaml';
 import { commonChoices } from '../helpers/content.js';
 import { REPO_ROOT } from '../helpers/temp.js';
 
@@ -64,9 +63,10 @@ describe('mk-plan Library choices step (BR2, BR3, BR5, BR6)', () => {
     if (structure !== -1) expect(lib).toBeLessThan(structure);
   });
 
-  it('AC2: checks package.json first and reuses an installed library without asking', async () => {
+  // Changed in stack-free core (AC7, BR6): "the project's manifest(s)" instead of package.json.
+  it('AC2: checks the project manifest first and reuses an installed library without asking', async () => {
     const step = section(await read(MK_PLAN), 'Library choices');
-    expect(step).toContain('package.json');
+    expect(step).toMatch(/project's manifest/i);
     expect(step).toMatch(/dependencies/);
     expect(step).toMatch(/reuse/i);
   });
@@ -95,14 +95,13 @@ describe('mk-plan Library choices step (BR2, BR3, BR5, BR6)', () => {
   });
 
   // The install command moved from mk-plan to `.maestrokit/stack.yaml` (`commands.install`); Expo keeps `npx expo install`.
-  it('AC5: the Library choices step installs only after gate ② (Expo: `npx expo install`, from mk-plan or the Expo profile)', async () => {
+  // Changed in stack-free core (AC7, BR5): the install command comes from config.yml `commands.install`; the Expo profile keeps its own.
+  // Changed for git-required init (stack profiles removed): the RN profile is deleted; `npx expo install` stays in expo-core.
+  it('AC5: the Library choices step installs only after gate ② with config.yml `commands.install` (expo-core keeps `npx expo install`)', async () => {
     const step = section(await read(MK_PLAN), 'Library choices');
     expect(step).toMatch(/after gate ②/);
-    if (!step.includes('npx expo install')) {
-      expect(step).toMatch(/stack\.yaml/);
-      const rn = parse(await read('tech/frameworks/react-native/stack.yaml')) as { variants: { expo: { commands: { install: string } } } };
-      expect(rn.variants.expo.commands.install).toBe('npx expo install {pkg}');
-    }
+    expect(step).toMatch(/`commands\.install` from `\.maestrokit\/config\.yml`/);
+    expect(await read('tech/frameworks/react-native/expo/expo-core/SKILL.md')).toContain('npx expo install');
   });
 });
 

@@ -28,8 +28,9 @@ describe('createDartReader — identity', () => {
     expect([...reader.extensions]).toEqual(['.dart']);
   });
 
-  it('AC4 (BR2): default globs are lib/**/*.dart and test/**/*.dart', () => {
-    expect([...(createDartReader().defaultGlobs ?? [])].sort()).toEqual(['lib/**/*.dart', 'test/**/*.dart']);
+  // Changed for git-required init (TEST-DISPUTE D1): no stack profile, so the default covers bin/ too.
+  it('AC4 (BR2): default globs are lib/**/*.dart, bin/**/*.dart and test/**/*.dart', () => {
+    expect([...(createDartReader().defaultGlobs ?? [])].sort()).toEqual(['bin/**/*.dart', 'lib/**/*.dart', 'test/**/*.dart']);
   });
 });
 

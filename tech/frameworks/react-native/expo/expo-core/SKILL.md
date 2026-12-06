@@ -3,7 +3,9 @@ name: expo-core
 description: Core rules for Expo projects on top of rn-core — SDK-pinned docs, managed (CNG) vs prebuild vs bare, app config and config plugins, expo install, development builds vs Expo Go, environment variables, what needs a new native build. Project conventions win; these are defaults.
 kind: core
 tier: 2
-version: 1.1.0
+version: 1.2.1
+detect:
+  - { manifest: package.json, dependency: expo }
 frameworks: [react-native]
 variant: expo
 inspired_by: [expo/skills expo-overview, expo-dev-client, expo-project-structure (MIT)]
@@ -11,7 +13,7 @@ inspired_by: [expo/skills expo-overview, expo-dev-client, expo-project-structure
 
 # expo-core
 
-Applies when `package.json` has `expo` (stack profile variant `expo`). `rn-core`, `ts-core` and `rn-testing` still apply.
+Applies when `package.json` has `expo`. `rn-core`, `ts-core` and `rn-testing` still apply.
 
 ## Rules
 - **EX-01 Know the SDK.** Read the `expo` version in `package.json` first; use docs for **that** SDK (version-pinned pages), never "latest" — APIs differ between SDKs.
@@ -23,7 +25,7 @@ Applies when `package.json` has `expo` (stack profile variant `expo`). `rn-core`
 - **EX-07 Native change = new build.** Adding a native library, changing a config plugin, permissions, icons/splash or the SDK requires a new native build; JS/asset changes can ship by update (`eas`).
 - **EX-08 Prefer Expo modules** already in the project (`expo-image`, `expo-secure-store`, `expo-haptics`…) over community alternatives with the same job; a new module is a design decision (gate ②).
 - **EX-09 Platform files:** small differences via `Platform.select`; larger ones `name.ios.tsx` / `name.android.tsx` / `name.web.tsx` with identical props and a default file.
-- **EX-10 Commands:** start `npx expo start`, lint `npx expo lint` (if configured), checks `npx expo-doctor` before builds; typecheck and tests per the stack profile.
+- **EX-10 Commands:** start `npx expo start`, lint `npx expo lint` (if configured), checks `npx expo-doctor` before builds; typecheck and tests per `.maestrokit/config.yml` `commands:`.
 - **EX-11 Testing:** Jest preset `jest-expo`; mock native-only modules at the wrapper boundary.
 
 ## Quick checks

@@ -73,8 +73,8 @@ const FIX = '.claude/commands/fix.md';
 const FIX_NOTEST = '.claude/commands/fix-notest.md';
 const FEAT = '.claude/commands/feat.md';
 const FEAT_NOTEST = '.claude/commands/feat-notest.md';
-const DEBUG = '.claude/skills/debug/SKILL.md';
-const TEST = '.claude/skills/test/SKILL.md';
+const DEBUG = 'docs/dev/steps/debug/SKILL.md';
+const TEST = 'docs/dev/steps/test/SKILL.md';
 const TESTER = '.claude/agents/tester.md';
 const DEV_README = 'docs/dev/README.md';
 const PRIVATE = hasRepoFile('.claude/skills');
@@ -230,20 +230,22 @@ describe('/mk-fix untestable bug (BR3)', () => {
 });
 
 describe('/mk-fix not a bug or too big (BR4)', () => {
+  // Changed for request routing (BR1): step 1 now also routes new behavior to /mk-feat, so the line is the Debugger's.
   it('AC4: mk-fix.md tells the Debugger to recommend /mk-feat for new behavior or a big change', async () => {
-    const line = lineWith(await read(MK_FIX), /\/mk-feat\b/, /new behavio(u)?r/i);
+    const line = lineWith(await read(MK_FIX), /\/mk-feat\b/, /new behavio(u)?r/i, /Debugger/);
     expect(line, 'no line recommends /mk-feat for new behavior').toBeDefined();
     expect(line).toMatch(/Debugger/);
     expect(line).toMatch(/bigger|big|new module|new dependenc|> ?~?5 files/i);
   });
 
   it('AC4: mk-fix.md leaves the choice to the developer', async () => {
-    const line = lineWith(await read(MK_FIX), /\/mk-feat\b/, /new behavio(u)?r/i);
+    const line = lineWith(await read(MK_FIX), /\/mk-feat\b/, /new behavio(u)?r/i, /Debugger/);
     expect(line).toMatch(/developer decides|developer chooses|ask the developer/i);
   });
 
+  // Changed for request routing (BR1): step 1 also names /mk-feat now; look in step 3 only.
   it('AC4: mk-debug says the same at step 3', async () => {
-    expect(lineWith(await read(MK_DEBUG), /\/mk-feat\b/, /new behavio(u)?r|bigger|new module|new dependenc/i)).toBeDefined();
+    expect(lineWith(section(await read(MK_DEBUG), 'Step 3'), /\/mk-feat\b/, /new behavio(u)?r|bigger|new module|new dependenc/i)).toBeDefined();
   });
 });
 

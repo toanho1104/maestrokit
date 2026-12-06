@@ -1,9 +1,9 @@
 import { copyFile, cp, mkdir, readFile, rm, rmdir, writeFile } from 'node:fs/promises';
 import path from 'node:path';
-import { isCancel, select } from '@clack/prompts';
+import { isCancel, multiselect } from '@clack/prompts';
 import { execa } from 'execa';
 import { stringify } from 'yaml';
-import { suggestAgent, type AgentId } from '../core/agents.js';
+import { checkAgents, suggestAgent, type AgentId } from '../core/agents.js';
 import { AGENTS_MD, upsertAgentsBlock } from '../core/agents-md.js';
 import { planSettings, type SettingsPlan } from '../core/claude-settings.js';
 import { countSourceFiles } from '../core/code-map.js';
@@ -17,16 +17,17 @@ import {
   excludeEntries as excludeEntriesFor,
   exists,
   MAESTROKIT_DIR,
-  NO_GIT_WARNING,
   plural,
-  stackLabel,
+  STEPS_DIR,
 } from '../core/install-set.js';
 import type { PackageInfo } from '../core/package.js';
 import { DEFAULT_CONFIG } from '../core/schemas/config.js';
 import type { InstallRecord } from '../core/schemas/record.js';
+import { readProject } from '../core/project.js';
 import { isFolderKind } from '../core/select.js';
 import { runTransaction, type StagedItem } from '../core/transaction.js';
 import { isInteractive, symbols, type Io } from '../lib/output.js';
+import { chooseLearn, runLearnStep, type LearnMode } from './learn-step.js';
 
 export interface InitOptions {
   readonly cwd: string;
@@ -38,6 +39,8 @@ export interface InitOptions {
   readonly now?: () => Date;
   /** Agents to install for; default Claude Code. */
   readonly agents?: readonly AgentId[];
+  /** Learn step after the install; undefined → ask in a terminal, else skip. */
+  readonly learn?: LearnMode;
 }
 
 export interface InitSummary {
@@ -50,9 +53,8 @@ export interface InitSummary {
 
 export const DONE_LINE = 'Done. Type `/mk-feat <description>` to start.';
 export const CODEX_DONE_LINE = 'Done. Type `$mk-feat <description>` to start.';
-/** Printed after `DONE_LINE` when the project already has code (at least `LEARN_HINT_MIN_FILES` source files). */
-export const LEARN_HINT_LINE = 'Existing code? Type `/mk-learn` to build the knowledge tree now (optional).';
-export const CODEX_LEARN_HINT_LINE = 'Existing code? Type `$mk-learn` to build the knowledge tree now (optional).';
+export const ANTIGRAVITY_DONE_LINE = 'Done. Type `/mk-feat <description>` in Antigravity to start.';
+export const CURSOR_DONE_LINE = 'Done. Type `/mk-feat <description>` in Cursor to start.';
 export const AGENTS_MD_TRACKED_WARNING = `${AGENTS_MD} is tracked by git — the maestrokit block shows in your diff`;
 
 /** True when git tracks the file (its change shows in the user's diff). */
@@ -60,8 +62,6 @@ async function trackedByGit(dir: string, rel: string): Promise<boolean> {
   const r = await execa('git', ['ls-files', '--error-unmatch', '--', rel], { cwd: dir, reject: false, timeout: 10_000 });
   return r.exitCode === 0;
 }
-export const LEARN_HINT_MIN_FILES = 20;
-export { NO_GIT_WARNING };
 
 /**
  * `init` without `--agent`: asks in a terminal (default from the project's signs), else Claude Code.
@@ -69,22 +69,36 @@ export { NO_GIT_WARNING };
  */
 export async function chooseAgents(io: Io): Promise<AgentId[]> {
   if (!isInteractive(io)) return ['claude'];
-  const initialValue = suggestAgent({
+  const initial = suggestAgent({
     claudeDir: await exists(abs(io.cwd, '.claude')),
     agentsMd: await exists(abs(io.cwd, AGENTS_MD)),
     codexDir: await exists(abs(io.cwd, '.codex')),
+    cursorDir: await exists(abs(io.cwd, '.cursor')),
   });
-  const answer = await select<AgentId | 'both'>({
-    message: 'Install maestrokit for which coding agent?',
-    options: [
-      { value: 'claude', label: 'Claude Code' },
-      { value: 'codex', label: 'Codex (experimental)' },
-      { value: 'both', label: 'Both' },
-    ],
-    initialValue,
-  });
-  if (isCancel(answer)) throw new MaestroError('INTERRUPTED', 'Interrupted — nothing was installed');
-  return answer === 'both' ? ['claude', 'codex'] : [answer];
+  for (;;) {
+    const answer = await multiselect<AgentId>({
+      message: 'Install maestrokit for which coding agents?',
+      options: [
+        { value: 'claude', label: 'Claude Code' },
+        { value: 'codex', label: 'Codex (experimental)' },
+        { value: 'antigravity', label: 'Antigravity (experimental)' },
+        { value: 'cursor', label: 'Cursor (experimental)' },
+      ],
+      initialValues: [initial],
+      required: true,
+    });
+    if (isCancel(answer)) throw new MaestroError('INTERRUPTED', 'Interrupted — nothing was installed');
+    const checked = checkAgents(answer);
+    if ('agents' in checked) return checked.agents;
+    io.stderr.write(`${symbols.error} ${checked.error}\n`);
+  }
+}
+
+/** `init` needs git (BR1): checked before any prompt or file read of the install. */
+export async function assertGitRepo(dir: string): Promise<void> {
+  if ((await readProject(dir)).git === null) {
+    throw new MaestroError('NOT_A_GIT_REPO', 'maestrokit needs a git repository — run `git init` first', { hint: 'Nothing was installed.' });
+  }
 }
 
 /** `maestrokit init`: installs the toolkit into the current folder. */
@@ -98,10 +112,11 @@ export async function runInit(o: InitOptions): Promise<InitSummary> {
   }
   if (o.signal.aborted) throw new MaestroError('INTERRUPTED', 'Interrupted — nothing was installed');
 
+  await assertGitRepo(dir);
   const agents: readonly AgentId[] = o.agents ?? ['claude'];
   const claude = agents.includes('claude');
   const set = await computeInstallSet(dir, o.contentRoot ?? o.pkg.root, agents);
-  const { project, stack, items, stackSource } = set;
+  const { project, items } = set;
 
   const collisions: string[] = [];
   for (const item of items) {
@@ -114,8 +129,7 @@ export async function runInit(o: InitOptions): Promise<InitSummary> {
     });
   }
 
-  const warnings: string[] = [...set.warnings];
-  if (project.git === null) warnings.push(NO_GIT_WARNING);
+  const warnings: string[] = [];
 
   const settingsPlan: SettingsPlan | null = claude ? await planSettings(dir, set.allow) : null;
   if (settingsPlan?.kind === 'skip') warnings.push(settingsPlan.warning);
@@ -134,6 +148,7 @@ export async function runInit(o: InitOptions): Promise<InitSummary> {
   }
   const agentsMdCreated = set.agentsMdBody !== null && agentsMdBefore === null;
 
+  // no `commands:`: a flow's step 0 or /mk-learn-shallow fills them
   const configText = stringify(DEFAULT_CONFIG);
   const excludeEntries = excludeEntriesFor(project, items, settingsPlan?.path ?? null, agentsMdCreated ? [AGENTS_MD] : []);
   const files = set.files.map((f) => ({ path: f.path, sha256: f.sha256 }));
@@ -141,7 +156,7 @@ export async function runInit(o: InitOptions): Promise<InitSummary> {
     recordVersion: 1,
     packageVersion: o.pkg.version,
     installedAt: now().toISOString(),
-    stack: stack === null ? null : { id: stack.id, variant: stack.variant },
+    stack: null,
     files,
     excludeEntries,
     ...(settingsPlan === null
@@ -176,7 +191,8 @@ export async function runInit(o: InitOptions): Promise<InitSummary> {
     ...items.map((item): StagedItem => ({
       target: item.target,
       write: async (dest) => {
-        if (item.kind === 'codex-skill' || item.kind === 'codex-file') return writeSetFiles(item.target, dest, item.kind === 'codex-file');
+        if (item.kind === 'codex-skill' || item.kind === 'antigravity-skill' || item.kind === 'cursor-skill') return writeSetFiles(item.target, dest, false);
+        if (item.kind === 'codex-file' || item.kind === 'antigravity-agent' || item.kind === 'cursor-agent') return writeSetFiles(item.target, dest, true);
         if (item.kind !== 'skill') return copyFile(item.source, dest);
         await cp(item.source, dest, { recursive: true });
         for (const f of set.files) {
@@ -192,7 +208,7 @@ export async function runInit(o: InitOptions): Promise<InitSummary> {
       write: async (dest) => {
         await mkdir(dest, { recursive: true });
         await writeFile(path.join(dest, 'config.yml'), configText);
-        if (stackSource !== undefined) await copyFile(stackSource, path.join(dest, 'stack.yaml'));
+        await writeSetFiles(STEPS_DIR, path.join(dest, 'steps'), false);
         const withConfig = { ...record, files: [...record.files] };
         withConfig.files.push({ path: configRel, sha256: await sha256File(path.join(dest, 'config.yml')) });
         withConfig.files.sort((a, b) => (a.path < b.path ? -1 : a.path > b.path ? 1 : 0));
@@ -269,22 +285,42 @@ export async function runInit(o: InitOptions): Promise<InitSummary> {
     rules: countKind(items, 'rule'),
   };
   const codex = agents.includes('codex');
-  const learnHint = (await countSourceFiles(o.cwd)) >= LEARN_HINT_MIN_FILES;
+  const antigravity = agents.includes('antigravity');
+  const cursor = agents.includes('cursor');
+  const several = agents.length > 1;
   const claudeCounts = `${plural(counts.commands, 'command')} · ${plural(counts.agents, 'agent')} · ${plural(counts.skills, 'skill')} · ${plural(counts.rules, 'rule')}`;
   const codexCounts = `Codex: ${plural(countKind(items, 'codex-skill'), 'skill')} · ${plural(countKind(items, 'codex-file'), 'rules file')}`;
+  const antigravityLines = antigravity
+    ? [
+        `  Antigravity: ${plural(countKind(items, 'antigravity-skill'), 'skill')} · ${plural(countKind(items, 'antigravity-agent'), 'subagent')}`,
+        ...(set.prefixes.length > 0 ? [`  Antigravity asks before each command: allow these in Settings → Allow list: ${set.prefixes.join(', ')}`] : []),
+      ]
+    : [];
+  const cursorLines = cursor
+    ? [
+        `  Cursor: ${plural(countKind(items, 'cursor-skill'), 'skill')} · ${plural(countKind(items, 'cursor-agent'), 'subagent')}`,
+        ...(set.prefixes.length > 0 ? [`  Cursor asks before each command: allow these in its Settings (or .cursor/permissions.json terminalAllowlist): ${set.prefixes.join(', ')}`] : []),
+      ]
+    : [];
   for (const w of warnings) o.io.stderr.write(`${symbols.warning} ${w}\n`);
   o.io.stdout.write(
     [
       `${symbols.success} maestrokit ${o.pkg.version} installed`,
-      `  Stack: ${stackLabel(stack)}`,
-      ...(claude ? [`  ${codex ? 'Claude Code: ' : ''}${claudeCounts}`] : []),
+      ...(claude ? [`  ${several ? 'Claude Code: ' : ''}${claudeCounts}`] : []),
       ...(settingsPlan?.kind === 'write' ? [`  ${plural(settingsPlan.added.length, 'command rule')} added to ${settingsPlan.path}`] : []),
       ...(codex ? [`  ${codexCounts}`] : []),
+      ...antigravityLines,
+      ...cursorLines,
+      `  ${String(set.stepFiles)} step files in ${STEPS_DIR}/`,
       ...(claude ? [DONE_LINE] : []),
       ...(codex ? [CODEX_DONE_LINE] : []),
-      ...(learnHint ? [claude ? LEARN_HINT_LINE : CODEX_LEARN_HINT_LINE] : []),
+      ...(antigravity ? [ANTIGRAVITY_DONE_LINE] : []),
+      ...(cursor ? [CURSOR_DONE_LINE] : []),
       '',
     ].join('\n'),
   );
-  return { stack: record.stack, counts, warnings, excludePath: git?.excludePath ?? null };
+  // the learn step (BR3, BR4): never undoes the install
+  const learn = o.learn ?? (isInteractive(o.io) ? await chooseLearn(o.io, await countSourceFiles(o.cwd)) : 'skip');
+  await runLearnStep({ cwd: o.cwd, io: o.io, signal: o.signal, pkg: o.pkg, agents, mode: learn, ...(o.contentRoot === undefined ? {} : { contentRoot: o.contentRoot }) });
+  return { stack: null, counts, warnings, excludePath: git?.excludePath ?? null };
 }

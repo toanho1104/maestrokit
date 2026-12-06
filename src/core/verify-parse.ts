@@ -157,9 +157,17 @@ export function parseOutput(output: string, cwd: string): ParsedOutput {
   return { failures, noTests, unread: [...unread].sort() };
 }
 
-/** Digits → `#`, whitespace collapsed, trimmed: the same message with other numbers compares equal. */
+/** An absolute path in a temp folder (to the next space or quote): its folder names are random on every run. */
+const TEMP_PATH = /(?<![\w./\\-])(?:(?:\/private)?\/var\/folders\/[^\s'"`]+|\/tmp\/[^\s'"`]+|[A-Za-z]:\\Users\\[^\\\s'"`]+\\AppData\\Local\\Temp\\[^\s'"`]+)/g;
+/** A hex id of at least 7 characters (git sha, request id, `0x` address). */
+const HEX_ID = /\b(?:0x)?[0-9a-f]{7,}\b/gi;
+
+/**
+ * Temp paths → `<tmp>`, hex ids → `#`, digits → `#`, whitespace collapsed, trimmed: the same message with other
+ * numbers, ids or temp folders compares equal.
+ */
 export function normalizeUnread(line: string): string {
-  return line.replace(/\d+/g, '#').replace(/\s+/g, ' ').trim();
+  return line.replace(TEMP_PATH, '<tmp>').replace(HEX_ID, '#').replace(/\d+/g, '#').replace(/\s+/g, ' ').trim();
 }
 
 /** `step|file|code|message` — no line number, so a moved error keeps its key. */

@@ -4,13 +4,14 @@ import os from 'node:os';
 import path from 'node:path';
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
 import { MaestroError } from '../../src/core/errors.js';
-import { expectedInstall, sourceSkills } from '../helpers/content.js';
+import { sourceSkills } from '../helpers/content.js';
 import { gitExcludePath, gitStatus } from '../helpers/git.js';
 import { initIn, initRejects, setupProject, type ProjectSetup, type SetupOptions } from '../helpers/project.js';
 import { INSTALLED_SKILL_KEYS, skillMdParts } from '../helpers/skill-md.js';
+import { fakeStack } from '../helpers/steps.js';
 import { exists, listTree, removeDir, REPO_ROOT, sha256Hex, writeText, type FixtureName } from '../helpers/temp.js';
 import {
-  excludeBlock, initWith, makeContent, projectState, readRecord, skillMd, uninstallIn, updateIn,
+  addSkills, excludeBlock, initWith, makeContent, projectState, readRecord, skillMd, uninstallIn, updateIn,
 } from '../helpers/update.js';
 
 // Install rules and hidden skills: init / update / uninstall (BR4, BR5, BR6, BR8; AC4, AC5, AC6, AC8).
@@ -110,12 +111,17 @@ describe('init installs the rules (BR4, AC4)', () => {
   });
 });
 
+// Changed for git-required init (BR2): init installs no stack skill; the skills are added after init (as `skills add` / the
+// learn step do) and trimmed the same way.
+const RN_SKILLS = ['rn-core', 'rn-testing', 'ts-core'];
+
 describe('init trims installed SKILL.md frontmatter (BR5, AC5)', () => {
   it('AC5: every installed SKILL.md has exactly name, description, version + the two flags; values and body match the source', async () => {
     const s = await project();
     await initIn(s.projectDir);
+    await addSkills(s.projectDir, RN_SKILLS);
     const byName = new Map((await sourceSkills()).map((sk) => [sk.name, sk]));
-    const installed = (await expectedInstall('bare')).skills;
+    const installed = RN_SKILLS;
     expect(installed.length).toBeGreaterThan(0);
     for (const name of installed) {
       const src = byName.get(name);
@@ -141,8 +147,10 @@ describe('init trims installed SKILL.md frontmatter (BR5, AC5)', () => {
   it('AC5: install.json sha256 of every SKILL.md = sha256 of the installed (trimmed) file', async () => {
     const s = await project();
     await initIn(s.projectDir);
-    const skillFiles = (await readRecord(s.projectDir)).files.filter((f) => f.path.endsWith('/SKILL.md'));
-    expect(skillFiles.length).toBe((await expectedInstall('bare')).skills.length);
+    await addSkills(s.projectDir, RN_SKILLS);
+    // Changed for step skills out (BR1): step files under .maestrokit/steps/ are copied as is, not trimmed skills.
+    const skillFiles = (await readRecord(s.projectDir)).files.filter((f) => f.path.endsWith('/SKILL.md') && !f.path.startsWith('.maestrokit/'));
+    expect(skillFiles.length).toBe(RN_SKILLS.length);
     for (const f of skillFiles) {
       expect(f.sha256.replace(/^sha256:/, ''), f.path).toBe(sha256Hex(await readFile(abs(s.projectDir, f.path))));
     }
@@ -161,9 +169,11 @@ describe('init trims installed SKILL.md frontmatter (BR5, AC5)', () => {
 
   it('AC5: a CRLF source SKILL.md (Windows checkout) → body kept as is, update right after init is up to date', async () => {
     const crlf = '---\r\nname: alpha\r\ndescription: d\r\nkind: role\r\nversion: 1.0.0\r\n---\r\n# alpha\r\nline\r\n';
-    const root = await content({ 'commands/mk-a.md': '# a\n', 'shared/alpha/SKILL.md': crlf });
+    // Changed for step skills out (BR1): trimming applies to skills under .claude/skills/ — stack skills — so alpha is a fake stack skill.
+    const root = await content({ 'commands/mk-a.md': '# a\n', ...fakeStack({ 'alpha/SKILL.md': crlf }) });
     const s = await project('node-only');
     await initWith(s.projectDir, { contentRoot: root });
+    await addSkills(s.projectDir, ['alpha'], { contentRoot: root });
     const out = await text(s.projectDir, '.claude/skills/alpha/SKILL.md');
     expect(skillMdParts(out)?.keys).toEqual(INSTALLED_SKILL_KEYS);
     expect(out.endsWith('---\n# alpha\r\nline\r\n')).toBe(true);
@@ -173,18 +183,24 @@ describe('init trims installed SKILL.md frontmatter (BR5, AC5)', () => {
 
   it('AC5: other files of a skill folder are copied unchanged', async () => {
     const ref = '---\nkind: role\n---\n# a reference with frontmatter\n';
-    const root = await content({ 'shared/alpha/SKILL.md': skillMd('alpha'), 'shared/alpha/references/r.md': ref });
+    const root = await content(fakeStack({ 'alpha/SKILL.md': skillMd('alpha'), 'alpha/references/r.md': ref }));
     const s = await project('node-only');
     await initWith(s.projectDir, { contentRoot: root });
+    await addSkills(s.projectDir, ['alpha'], { contentRoot: root });
     expect(await text(s.projectDir, '.claude/skills/alpha/references/r.md')).toBe(ref);
   });
 
-  it('AC5: a source SKILL.md without frontmatter → PACKAGE_CONTENT_INVALID, nothing written', async () => {
-    const root = await content({ 'commands/mk-a.md': '# a\n', 'shared/alpha/SKILL.md': '# alpha, no frontmatter\n' });
+  // Changed for git-required init (BR2): the skill is installed when added, so the error comes from the add, not from init.
+  it('AC5: a source SKILL.md without frontmatter → adding it fails with PACKAGE_CONTENT_INVALID, nothing written', async () => {
+    const root = await content({ 'commands/mk-a.md': '# a\n', ...fakeStack({ 'alpha/SKILL.md': '# alpha, no frontmatter\n' }) });
     const s = await project('node-only');
+    await initWith(s.projectDir, { contentRoot: root });
     const excludePath = await gitExcludePath(s.projectDir);
     const before = await projectState(s.root, excludePath);
-    const { error } = await initRejects(s.projectDir, { contentRoot: root });
+    const error = await addSkills(s.projectDir, ['alpha'], { contentRoot: root }).then(
+      () => new Error('expected the add to reject'),
+      (e: unknown) => e,
+    );
     expect(isCode(error, 'PACKAGE_CONTENT_INVALID'), String(error)).toBe(true);
     expect(await projectState(s.root, excludePath)).toEqual(before);
   });
@@ -198,48 +214,61 @@ describe('init summary counts rules (BR8, AC8)', () => {
     expect(out.stdout()).toMatch(/ · \d+ skills · 2 rules$/m);
   });
 
+  // Changed for git-required init (BR2): init installs no stack skill, so the skill count is 0.
   it('AC8: one rule → singular "1 rule", after the skills', async () => {
     const root = await content({
       'commands/mk-a.md': '# a\n',
       'agents/x/mk-x.md': '# x\n',
-      'shared/beta/SKILL.md': skillMd('beta'),
+      ...fakeStack({ 'beta/SKILL.md': skillMd('beta') }),
       'rules/only.md': '# only\n',
     });
     const s = await project('node-only');
     const { result, out } = await initWith(s.projectDir, { contentRoot: root });
     expect(result.counts.rules).toBe(1);
-    expect(out.stdout()).toContain('1 command · 1 agent · 1 skill · 1 rule');
+    expect(out.stdout()).toContain('1 command · 1 agent · 0 skills · 1 rule');
     expect(out.stdout()).not.toContain('1 rules');
   });
 });
 
 // An install made before rules were installed: SKILL.md copied with its full frontmatter, mk-rules installed as a skill.
+// Changed for step skills out (BR1): a shared/ skill is a step file now, so alpha is a (fake) stack skill and the old
+// `.claude/skills/mk-rules/` copy is written into the install by hand (no current content installs it there).
 const OLD: Record<string, string> = {
   'commands/mk-a.md': '# a\n',
-  'shared/alpha/SKILL.md': skillMd('alpha', 'same\n'),
-  'shared/mk-rules/SKILL.md': skillMd('mk-rules', 'R1–R7\n'),
+  ...fakeStack({ 'alpha/SKILL.md': skillMd('alpha', 'same\n') }),
 };
 const NEW: Record<string, string> = {
   'commands/mk-a.md': '# a\n',
-  'shared/alpha/SKILL.md': skillMd('alpha', 'same\n'),
+  ...fakeStack({ 'alpha/SKILL.md': skillMd('alpha', 'same\n') }),
   'rules/mk-rules.md': '---\npaths: [".maestrokit/specs/**"]\n---\n# rules\n',
   'rules/mk-ask.md': '# ask\n',
 };
 const OLD_SKILL = '.claude/skills/mk-rules/SKILL.md';
+const OLD_SKILL_TEXT = skillMd('mk-rules', 'R1–R7\n');
+const ALPHA_SRC = 'tech/frameworks/fake/alpha/SKILL.md';
 
 /** Init from OLD, then put back the untrimmed SKILL.md files and their source shas, as an older version wrote them. */
 async function olderInstall(): Promise<ProjectSetup> {
   const s = await project('node-only');
-  await initWith(s.projectDir, { contentRoot: await content(OLD), version: '0.1.0' });
+  const oldRoot = await content(OLD);
+  await initWith(s.projectDir, { contentRoot: oldRoot, version: '0.1.0' });
+  await addSkills(s.projectDir, ['alpha'], { contentRoot: oldRoot, version: '0.1.0' }); // git-required init: added, not from init
   const recordPath = abs(s.projectDir, '.maestrokit/install.json');
-  const record = JSON.parse(await readFile(recordPath, 'utf8')) as { files: { path: string; sha256: string }[] };
-  for (const [src, target] of [['shared/alpha/SKILL.md', '.claude/skills/alpha/SKILL.md'], ['shared/mk-rules/SKILL.md', OLD_SKILL]] as const) {
-    const full = OLD[src] ?? '';
-    await writeText(abs(s.projectDir, target), full);
-    const entry = record.files.find((f) => f.path === target);
-    if (entry === undefined) throw new Error(`no record entry ${target}`);
-    entry.sha256 = sha256Hex(full);
-  }
+  const record = JSON.parse(await readFile(recordPath, 'utf8')) as { files: { path: string; sha256: string }[]; excludeEntries: string[] | null };
+  const alpha = '.claude/skills/alpha/SKILL.md';
+  const full = OLD[ALPHA_SRC] ?? '';
+  await writeText(abs(s.projectDir, alpha), full);
+  const entry = record.files.find((f) => f.path === alpha);
+  if (entry === undefined) throw new Error(`no record entry ${alpha}`);
+  entry.sha256 = sha256Hex(full);
+  await writeText(abs(s.projectDir, OLD_SKILL), OLD_SKILL_TEXT);
+  record.files.push({ path: OLD_SKILL, sha256: sha256Hex(OLD_SKILL_TEXT) });
+  record.files.sort((a, b) => (a.path < b.path ? -1 : a.path > b.path ? 1 : 0));
+  record.excludeEntries = [...(record.excludeEntries ?? []), '/.claude/skills/mk-rules/'];
+  const excludePath = await gitExcludePath(s.projectDir);
+  const ls = (await readFile(excludePath, 'utf8')).split('\n');
+  ls.splice(ls.findIndex((l) => l.startsWith('# <<< maestrokit')), 0, '/.claude/skills/mk-rules/');
+  await writeFile(excludePath, ls.join('\n'));
   await writeFile(recordPath, `${JSON.stringify(record, null, 2)}\n`);
   return s;
 }

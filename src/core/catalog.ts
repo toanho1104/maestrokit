@@ -22,6 +22,8 @@ export interface Catalog {
   readonly rules: readonly Item[];
   /** Installed for every project: `agents/*\/skills/*\/`, `shared/*\/`. */
   readonly processSkills: readonly SkillItem[];
+  /** Stack skills of `tech/languages|frameworks/` (never `tech/libraries/`). */
+  readonly stackSkills: readonly SkillItem[];
   /** Process and stack skills by name (never `tech/libraries/`). */
   readonly skillsByName: ReadonlyMap<string, SkillItem>;
 }
@@ -58,5 +60,5 @@ export async function loadCatalog(contentRoot: string): Promise<Catalog> {
     }
     skillsByName.set(skill.name, skill);
   }
-  return { commands, agents, rules, processSkills, skillsByName };
+  return { commands, agents, rules, processSkills, stackSkills, skillsByName };
 }

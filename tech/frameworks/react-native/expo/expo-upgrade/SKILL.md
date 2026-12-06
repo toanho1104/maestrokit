@@ -3,7 +3,9 @@ name: expo-upgrade
 description: How an Expo SDK upgrade is done as its own approved task — release notes per SDK, expo install --fix, prebuild for CNG, cache clean, deprecated packages, New Architecture, verification. Use only when the task is an SDK upgrade.
 kind: core
 tier: 2
-version: 1.0.0
+version: 1.1.0
+detect:
+  - { manifest: package.json, dependency: expo }
 frameworks: [react-native]
 variant: expo
 inspired_by: [expo/skills expo-upgrade (MIT)]

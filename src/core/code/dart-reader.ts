@@ -1,7 +1,7 @@
-import type { CodeReader, ExportFact, FileFacts, ImportFact } from './reader.js';
+import { signatureText, type CodeReader, type ExportFact, type FileFacts, type ImportFact } from './reader.js';
 
-/** Dart file globs used when no stack profile names them. */
-export const DART_GLOBS: readonly string[] = ['lib/**/*.dart', 'test/**/*.dart'];
+/** Dart source globs. */
+export const DART_GLOBS: readonly string[] = ['lib/**/*.dart', 'bin/**/*.dart', 'test/**/*.dart'];
 
 const IDENT = '[A-Za-z_$][\\w$]*';
 const KEYWORDS = new Set(['final', 'const', 'var', 'late', 'external', 'static', 'covariant', 'required', 'Function', 'get', 'set']);
@@ -213,14 +213,27 @@ function stripAnnotations(head: string): string {
 
 const lastIdent = (s: string): string | undefined => new RegExp(`(${IDENT})\\s*$`).exec(s)?.[1];
 
-/** Names a top-level head declares. */
+/** `head` up to its top-level `=>` (an expression body), or all of it. */
+function beforeArrow(head: string): string {
+  let depth = 0;
+  for (let i = 0; i < head.length; i++) {
+    const ch = head[i]!;
+    if ('([{'.includes(ch)) depth += 1;
+    else if (')]}'.includes(ch)) depth = Math.max(0, depth - 1);
+    else if (depth === 0 && ch === '=' && head[i + 1] === '>') return head.slice(0, i);
+  }
+  return head;
+}
+
+/** Names a top-level head declares, each with its signature (the head without body or value). */
 function classify(rawHead: string): ExportFact[] {
   const head = stripAnnotations(rawHead)
     .replace(/\s+/g, ' ')
     .trim()
     .replace(/^external\s+/, '');
   if (head === '' || /^(import|export|part|library)\b/.test(head)) return [];
-  const type = (name: string | undefined): ExportFact[] => (name === undefined ? [] : [{ name, kind: 'type' }]);
+  const sig = (text: string): string => signatureText(text);
+  const type = (name: string | undefined): ExportFact[] => (name === undefined ? [] : [{ name, kind: 'type', signature: sig(head) }]);
   let m = new RegExp(`^(?:(?:abstract|sealed|base|final|interface|mixin)\\s+)*class\\s+(${IDENT})`).exec(head);
   if (m) return type(m[1]);
   m = new RegExp(`^(?:base\\s+)?mixin\\s+(${IDENT})`).exec(head);
@@ -240,18 +253,19 @@ function classify(rawHead: string): ExportFact[] {
     return type(lastIdent((paren >= 0 ? head.slice(0, paren) : head).replace(/<[^<>]*>\s*$/, '')));
   }
   m = new RegExp(`(?:^|\\s)(?:get|set)\\s+(${IDENT})\\b`).exec(head);
-  if (m && m[1] !== undefined && !KEYWORDS.has(m[1])) return [{ name: m[1], kind: 'value' }];
+  if (m && m[1] !== undefined && !KEYWORDS.has(m[1])) return [{ name: m[1], kind: 'value', signature: sig(beforeArrow(head)) }];
   const paren = head.indexOf('(');
   const eq = assignIndex(head);
   if (paren >= 0 && (eq < 0 || paren < eq)) {
     const name = lastIdent(head.slice(0, paren).replace(/<[^<>]*(?:<[^<>]*>[^<>]*)*>\s*$/, ''));
-    if (name !== undefined && name !== 'Function') return [{ name, kind: 'value' }];
+    if (name !== undefined && name !== 'Function') return [{ name, kind: 'value', signature: sig(beforeArrow(head)) }];
   }
   const out: ExportFact[] = [];
   for (const part of splitTop(head)) {
     const at = assignIndex(part);
-    const name = lastIdent(at >= 0 ? part.slice(0, at) : part);
-    if (name !== undefined && !KEYWORDS.has(name)) out.push({ name, kind: 'value' });
+    const decl = at >= 0 ? part.slice(0, at) : part;
+    const name = lastIdent(decl);
+    if (name !== undefined && !KEYWORDS.has(name)) out.push({ name, kind: 'value', signature: sig(decl) });
   }
   return out;
 }

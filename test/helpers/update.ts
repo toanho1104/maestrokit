@@ -44,6 +44,25 @@ export async function initWith(projectDir: string, o: RunOptions = {}): Promise<
   return { result, out };
 }
 
+/**
+ * Adds stack skills to an install as `skills add` / the learn step do (runUpdate with `addSkills`, silent).
+ * Changed for git-required init (BR2): init installs no stack skill, so tests that need one installed add it after init.
+ */
+export async function addSkills(projectDir: string, skills: readonly string[], o: RunOptions = {}): Promise<UpdateSummary> {
+  const out = createTestIo(projectDir);
+  return runUpdate({
+    cwd: projectDir,
+    io: out.io,
+    signal: o.signal ?? new AbortController().signal,
+    pkg: await pkgWith(o.version),
+    force: false,
+    addSkills: [...skills],
+    silent: true,
+    now: () => FIXED_NOW,
+    ...(o.contentRoot === undefined ? {} : { contentRoot: o.contentRoot }),
+  });
+}
+
 async function callUpdate(projectDir: string, out: TestIo, o: RunOptions & { force?: boolean }): Promise<UpdateSummary> {
   return runUpdate({
     cwd: projectDir,

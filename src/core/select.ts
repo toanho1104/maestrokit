@@ -1,13 +1,11 @@
 import path from 'node:path';
 import type { Catalog } from './catalog.js';
-import { MaestroError } from './errors.js';
-import type { DetectedStack } from './stack.js';
 
-/** Claude Code: command, agent, rule, skill · Codex: codex-skill (a folder under `.agents/skills/`), codex-file. */
-export type InstallKind = 'command' | 'agent' | 'rule' | 'skill' | 'codex-skill' | 'codex-file';
+/** Claude Code: command, agent, rule, skill · Codex: codex-skill (a folder under `.agents/skills/`), codex-file · Antigravity: antigravity-skill (a folder), antigravity-agent (a file) · Cursor: cursor-skill, cursor-agent. */
+export type InstallKind = 'command' | 'agent' | 'rule' | 'skill' | 'codex-skill' | 'codex-file' | 'antigravity-skill' | 'antigravity-agent' | 'cursor-skill' | 'cursor-agent';
 
 /** Kinds whose target is a folder. */
-export const isFolderKind = (kind: InstallKind): boolean => kind === 'skill' || kind === 'codex-skill';
+export const isFolderKind = (kind: InstallKind): boolean => kind === 'skill' || kind === 'codex-skill' || kind === 'antigravity-skill' || kind === 'cursor-skill';
 
 export interface InstallItem {
   /** Absolute source file (command, agent, rule, Codex flow/rules/agent skill) or folder (skill, Codex skill); '' for a generated codex-file. */
@@ -17,28 +15,17 @@ export interface InstallItem {
   readonly kind: InstallKind;
 }
 
-/** Stack skill names: core + variant extra + variant task skills. */
-function stackSkillNames(stack: DetectedStack): string[] {
-  const variant = stack.profile.variants[stack.variant];
-  return [...stack.profile.core_skills, ...(variant?.extra_core_skills ?? []), ...(variant?.task_skills ?? [])];
-}
-
-/** What init installs for this stack, sorted by target. */
-export function selectInstall(catalog: Catalog, stack: DetectedStack | null): InstallItem[] {
+/** What init / update install into the agent folders, sorted by target: flows, agent, rules and the chosen stack skills; process skills are step files (install-set), not items. */
+export function selectInstall(catalog: Catalog, extraSkills: readonly string[] = []): InstallItem[] {
   const items: InstallItem[] = [
     ...catalog.commands.map((c) => ({ source: c.source, target: `.claude/commands/${path.posix.basename(c.rel)}`, kind: 'command' as const })),
     ...catalog.agents.map((a) => ({ source: a.source, target: `.claude/agents/${path.posix.basename(a.rel)}`, kind: 'agent' as const })),
     ...catalog.rules.map((r) => ({ source: r.source, target: `.claude/rules/${path.posix.basename(r.rel)}`, kind: 'rule' as const })),
   ];
-  const skills = new Set(catalog.processSkills.map((s) => s.name));
-  if (stack !== null) {
-    for (const name of stackSkillNames(stack)) {
-      if (!catalog.skillsByName.has(name)) {
-        throw new MaestroError('PACKAGE_CONTENT_INVALID', `Stack ${stack.id} names a missing skill "${name}"`);
-      }
-      skills.add(name);
-    }
-  }
+  const skills = new Set<string>();
+  const processNames = new Set(catalog.processSkills.map((s) => s.name));
+  // stack skills from the record or `skills add`; one this package no longer ships is dropped
+  for (const name of extraSkills) if (catalog.skillsByName.has(name) && !processNames.has(name)) skills.add(name);
   for (const name of skills) {
     const skill = catalog.skillsByName.get(name);
     if (skill !== undefined) items.push({ source: skill.dir, target: `.claude/skills/${name}`, kind: 'skill' });

@@ -3,13 +3,13 @@ description: Build one feature with the maestrokit flow — the main agent does 
 argument-hint: <feature description>
 ---
 
-Input: `$ARGUMENTS`. The flow rules in `.claude/rules/mk-rules.md` load when the flow touches `.maestrokit/specs/`; they apply until this flow ends. Spec folder: `.maestrokit/specs/<YYYY-MM-DD>-<slug>/` (`<spec>` below).
+Input: `$ARGUMENTS`. No description → take the first open line of `.maestrokit/backlog.md` whose `after:` is `none` or built (`- [x]`); no backlog or none open → ask what to build. The flow rules in `.claude/rules/mk-rules.md` load when the flow touches `.maestrokit/specs/`; they apply until this flow ends. Spec folder: `.maestrokit/specs/<YYYY-MM-DD>-<slug>/` (`<spec>` below).
 
 ## 0 · Start
 - An unfinished flow in `.maestrokit/specs/*/status.md` → ask once: **continue** it or **start new** (new marks the old one `paused`).
 - New flow: create `<spec>/status.md` first (template below), before the other checks — that loads the rules.
 - Uncommitted changes that are not this flow's → mention them; ask whether to continue.
-- Run `npx maestrokit verify --save-baseline` once: it records the typecheck, lint and test failures the code already has, so later `verify` runs fail only on new ones. It is reused without running when the commit and the tree did not change; delete `.maestrokit/verify-baseline.json` to record it again.
+- Run `npx maestrokit verify --save-baseline` once: it records the typecheck, lint and test failures the code already has, so later `verify` runs fail only on new ones. It is reused without running when the commit and the tree did not change; delete `.maestrokit/verify-baseline.json` to record it again. A step it reports `no command` → propose one from the project's manifest, Makefile or CI config (or `{ skip: <reason> }`), ask once in the step-0 message, write it to `.maestrokit/config.yml` `commands:`, then delete `.maestrokit/verify-baseline.json` and run `--save-baseline` again; never ask again for a step that has one.
 - Then run the steps without stopping until gate ①.
 
 ## Steps
@@ -34,13 +34,14 @@ Input: `$ARGUMENTS`. The flow rules in `.claude/rules/mk-rules.md` load when the
   Start a fresh tester again only for findings that need judgement (COST/ROT), with the `F*` items in its message.
   Message: `Step: 3|5 · Spec: <spec> · Base: <sha> · Task: <one line>`. Pass paths, never summaries; use only its return (status, paths, ≤ 5 lines).
 - **No test setup** (gate ② answer "no tests") → steps 3 and 5 become `skipped`; continue as `/mk-feat-notest`.
-- **Read each step's skill:** for every step you (the main agent) run, read its skill file `.claude/skills/<skill>/SKILL.md` (the Skill column) before the step, in every new session and after a compaction — a small task does not skip it (step 2 holds the structure item and the library choices).
-- **Stack skills:** step 4 reads the stack's `core_skills` listed in `.maestrokit/stack.yaml` whenever the task edits app code (not the testing skill — that one is the tester's); task skills (e.g. `eas`, `expo-upgrade`) only when the task touches them — on demand.
+- **Wrong command or several features** (step 1, `mk-clarify` §Route first): a bug → recommend `/mk-fix`, switch (this spec is deleted) or keep; several features → `.maestrokit/backlog.md`, this flow builds the first one.
+- **Read each step's skill:** for every step you (the main agent) run, read its skill file `.maestrokit/steps/<skill>/SKILL.md` (the Skill column) before the step, in every new session and after a compaction — a small task does not skip it (step 2 holds the structure item and the library choices).
+- **Stack skills** (installed skills not prefixed `mk-`): step 4 reads the core ones whenever the task edits app code (not the testing skill `*-testing` — that one is the tester's); task skills only when the task touches them — on demand.
 - **Closed flow:** between gates, start the next step as soon as the previous one returns; mark a step `in-progress` before it and `done` / `waiting-gate` after. A developer message mid-flow: stop → mark `paused`; question → answer briefly from the spec files; new request → `## Follow-ups`, handled after the flow.
-- **Verify** = `npx maestrokit verify` (the project's `typecheck`, `lint`, `test` scripts, one line per error; failures already in the step-0 baseline show as `N pre-existing (ignored)`; `--json` when you need exact fields).
+- **Verify** = `npx maestrokit verify` (the project's `typecheck`, `lint`, `test` commands from `.maestrokit/config.yml` or its scripts, one line per error; failures already in the step-0 baseline show as `N pre-existing (ignored)`; `--json` when you need exact fields).
 
 ## Report (step 7)
-Result · AC table (AC → test → pass) · commands run with exit codes · anything not run → first line `⚠ NOT VERIFIED: <what>` · concerns · follow-ups (pre-existing failures: one line with their counts per step, once — never fixed by this flow) · a suggested Conventional Commit (`feat(<scope>): …`) for the developer to run. `.maestrokit/` is never part of it. Then delete `<spec>` unless `.maestrokit/config.yml` `keepSpecs` keeps it; the knowledge tree holds what matters.
+Result · AC table (AC → test → pass) · commands run with exit codes · anything not run → first line `⚠ NOT VERIFIED: <what>` · concerns · follow-ups (pre-existing failures: one line with their counts per step, once — never fixed by this flow) · a suggested Conventional Commit (`feat(<scope>): …`) for the developer to run. With `.maestrokit/backlog.md`: tick the built line (`- [x]`) and end with "Next: <feature> — type `/mk-feat` to start it" for the next open line. `.maestrokit/` is never part of it. Then delete `<spec>` unless `.maestrokit/config.yml` `keepSpecs` keeps it; the knowledge tree holds what matters.
 
 ## status.md template
 ```

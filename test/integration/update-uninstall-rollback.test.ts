@@ -5,9 +5,8 @@ import { MaestroError } from '../../src/core/errors.js';
 import { gitExcludePath, gitStatus } from '../helpers/git.js';
 import { setupProject, type ProjectSetup } from '../helpers/project.js';
 import { removeDir } from '../helpers/temp.js';
-import {
-  initWith, makeContent, projectState, skillMd, uninstallIn, uninstallRejects, updateIn, updateRejects,
-} from '../helpers/update.js';
+import { fakeStack } from '../helpers/steps.js';
+import { addSkills, initWith, makeContent, projectState, skillMd, uninstallIn, uninstallRejects, updateIn, updateRejects } from '../helpers/update.js';
 
 // update / uninstall BR9 / AC10: a failure in the middle of update or uninstall restores the
 // previous state. TV-04: a write cannot be made to fail by real means (tests may run as root), so the first
@@ -51,27 +50,36 @@ async function content(files: Record<string, string>): Promise<string> {
   return root;
 }
 
+// Changed for step skills out (BR1): shared/ skills are step files under .maestrokit/ now, which uninstall removes with the
+// folder; the skills here are (fake) stack skills so they stay `.claude/skills/<name>/` folders.
 const V1: Record<string, string> = {
   'commands/mk-a.md': '# a v1\n',
   'agents/x/mk-x.md': '# x v1\n',
-  'shared/alpha/SKILL.md': skillMd('alpha', 'v1\n'),
-  'shared/beta/SKILL.md': skillMd('beta', 'v1\n'),
-  'shared/zz-boom/SKILL.md': skillMd('zz-boom', 'v1\n'),
+  ...fakeStack({
+    'alpha/SKILL.md': skillMd('alpha', 'v1\n'),
+    'beta/SKILL.md': skillMd('beta', 'v1\n'),
+    'zz-boom/SKILL.md': skillMd('zz-boom', 'v1\n'),
+  }),
 };
 /** Every file changed, beta dropped, a new skill `zz-new` and a new `zz-boom/extra.md`. */
 const V2: Record<string, string> = {
   'commands/mk-a.md': '# a v2\n',
   'agents/x/mk-x.md': '# x v2\n',
-  'shared/alpha/SKILL.md': skillMd('alpha', 'v2\n'),
-  'shared/zz-boom/SKILL.md': skillMd('zz-boom', 'v2\n'),
-  'shared/zz-boom/extra.md': 'extra v2\n',
-  'shared/zz-new/SKILL.md': skillMd('zz-new', 'v2\n'),
+  ...fakeStack({
+    'alpha/SKILL.md': skillMd('alpha', 'v2\n'),
+    'zz-boom/SKILL.md': skillMd('zz-boom', 'v2\n'),
+    'zz-boom/extra.md': 'extra v2\n',
+    'zz-new/SKILL.md': skillMd('zz-new', 'v2\n'),
+  }),
 };
 
 async function installedV1(): Promise<ProjectSetup> {
   const s = await setupProject('node-only');
   cleanup.push(s.root);
-  await initWith(s.projectDir, { contentRoot: await content(V1), version: '0.1.0' });
+  const contentRoot = await content(V1);
+  await initWith(s.projectDir, { contentRoot, version: '0.1.0' });
+  // Changed for git-required init (BR2): no stack profile installs the fake skills at init; they are added as `skills add` does.
+  await addSkills(s.projectDir, ['alpha', 'beta', 'zz-boom'], { contentRoot, version: '0.1.0' });
   return s;
 }
 const backupsLeft = async (dir: string): Promise<string[]> => (await readdir(dir)).filter((n) => n.startsWith('.maestrokit-backup'));

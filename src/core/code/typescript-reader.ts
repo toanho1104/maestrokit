@@ -1,5 +1,5 @@
 import type * as TS from 'typescript';
-import { JS_EXTENSIONS, type CodeReader, type ExportFact, type FileFacts, type ImportFact } from './reader.js';
+import { JS_EXTENSIONS, jsHead, signatureText, type CodeReader, type ExportFact, type FileFacts, type ImportFact, type JsHeadMode } from './reader.js';
 
 export type TypescriptApi = typeof TS;
 
@@ -63,14 +63,20 @@ export function createTypescriptReader(ts: TypescriptApi): CodeReader {
           continue;
         }
         if (!hasModifier(ts, st, ts.SyntaxKind.ExportKeyword)) continue;
+        const head = (node: TS.Node, mode: JsHeadMode): string => signatureText(jsHead(text, node.getStart(sf), mode));
         if (hasModifier(ts, st, ts.SyntaxKind.DefaultKeyword)) {
-          exports.push({ name: 'default', kind: 'default' });
+          exports.push({ name: 'default', kind: 'default', signature: head(st, 'decl') });
         } else if (ts.isVariableStatement(st)) {
-          for (const d of st.declarationList.declarations) if (ts.isIdentifier(d.name)) exports.push({ name: d.name.text, kind: 'value' });
+          const flags = st.declarationList.flags;
+          const keyword = flags & ts.NodeFlags.Const ? 'const' : flags & ts.NodeFlags.Let ? 'let' : 'var';
+          for (const d of st.declarationList.declarations) {
+            if (!ts.isIdentifier(d.name)) continue;
+            exports.push({ name: d.name.text, kind: 'value', signature: signatureText(`${keyword} ${jsHead(text, d.getStart(sf), 'var')}`) });
+          }
         } else if (ts.isInterfaceDeclaration(st) || ts.isTypeAliasDeclaration(st)) {
-          exports.push({ name: st.name.text, kind: 'type' });
+          exports.push({ name: st.name.text, kind: 'type', signature: head(st, ts.isTypeAliasDeclaration(st) ? 'type' : 'decl') });
         } else if ((ts.isFunctionDeclaration(st) || ts.isClassDeclaration(st) || ts.isEnumDeclaration(st)) && st.name) {
-          exports.push({ name: st.name.text, kind: 'value' });
+          exports.push({ name: st.name.text, kind: 'value', signature: head(st, 'decl') });
         }
       }
       return { exports, imports };

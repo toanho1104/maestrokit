@@ -1,12 +1,12 @@
 import { chmod, mkdir, readFile, rm, writeFile } from 'node:fs/promises';
 import path from 'node:path';
-import { DART_PROFILE_PATH, DART_PUBSPEC } from './pubspec.js';
+import { DART_PUBSPEC } from './pubspec.js';
 import { makeTempDir } from './temp.js';
 
 /**
  * Temp pure Dart packages for `verify` (Dart package / Flutter plugin support). No src/ imports.
  *
- * Layout: `<root>/project` (pubspec.yaml, lib/my_lib.dart, bin/main.dart, `.maestrokit/stack.yaml` = the shipped Dart profile,
+ * Layout: `<root>/project` (pubspec.yaml, lib/my_lib.dart, bin/main.dart, `.maestrokit/config.yml` with `DART_CONFIG` commands,
  * no package.json), `<root>/bin` (a fake `dart` for sh and cmd.exe — put it first on PATH), `<root>/out` (what the fake prints).
  * `dart <sub> …` appends `<sub> <args…>` to `<root>/dart.log`, prints `out/<sub>.txt` and exits with `out/<sub>.code`
  * (default: 1 when it printed something, else 0). No output file → a passing run (real Dart 3.14 texts).
@@ -24,6 +24,20 @@ process.stdout.write(text);
 const code = fs.existsSync(codeFile) ? Number(fs.readFileSync(codeFile, 'utf8').trim()) : fs.existsSync(out) && text.trim() !== '' ? 1 : 0;
 process.exit(code);
 `;
+
+/**
+ * config.yml with the Dart commands (what the old Dart profile seeded: lint `dart analyze`, typecheck covered by lint, test `dart test`).
+ * Changed for git-required init (BR6): verify has no stack.yaml step; the commands come from config.yml.
+ */
+export const DART_CONFIG = [
+  'keepSpecs: 0',
+  'language: auto',
+  'commands:',
+  '  lint: dart analyze',
+  '  typecheck: { skip: covered by lint }',
+  '  test: dart test',
+  '',
+].join('\n');
 
 export interface DartPackage {
   readonly root: string;
@@ -44,7 +58,7 @@ export async function setupDartPackage(): Promise<DartPackage> {
   await writeFile(path.join(dir, 'pubspec.yaml'), DART_PUBSPEC);
   await writeFile(path.join(dir, 'lib', 'my_lib.dart'), 'int add(int a, int b) => a + b;\n');
   await writeFile(path.join(dir, 'bin', 'main.dart'), "import 'package:my_lib/my_lib.dart';\n\nvoid main() => print(add(1, 2));\n");
-  await writeFile(path.join(dir, '.maestrokit', 'stack.yaml'), await readFile(DART_PROFILE_PATH, 'utf8'));
+  await writeFile(path.join(dir, '.maestrokit', 'config.yml'), DART_CONFIG);
 
   await writeFile(path.join(binDir, 'dart.js'), DART_JS);
   const unix = path.join(binDir, 'dart');

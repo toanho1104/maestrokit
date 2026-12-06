@@ -3,7 +3,9 @@ name: dart-core
 description: Core Dart 3 rules for Flutter app code (null safety, types, async, immutability, naming, imports, errors, analyzer). Project conventions win; these are defaults.
 kind: core
 tier: 2
-version: 1.0.0
+version: 1.1.0
+detect:
+  - { files: [.dart], min_share: 10 }
 language: dart
 inspired_by: ["Effective Dart (dart.dev, CC BY 4.0)", "Dart language docs (dart.dev, CC BY 4.0)"]
 ---

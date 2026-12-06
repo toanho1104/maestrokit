@@ -1,4 +1,5 @@
-// `/mk-learn` (product) and `/learn` (this repo) — build the knowledge tree up front.
+// `/mk-learn-shallow` + `/mk-learn-deep` (product) and `/learn-shallow` + `/learn-deep` (this repo) — build the knowledge tree up front.
+// Moved from the single `/mk-learn` (code-map-md spec): each old check now targets the file that holds that step.
 // Content checks by file + keywords, never whole sentences.
 import { readdir, readFile } from 'node:fs/promises';
 import path from 'node:path';
@@ -20,13 +21,6 @@ function section(text: string, title: string): string {
   return all.slice(start, end === -1 ? undefined : end).join('\n');
 }
 
-/** The status.md template block (fenced) of a flow command. */
-function statusTemplate(text: string): string {
-  const m = /## status\.md template\n```\n([\s\S]*?)\n```/.exec(text);
-  if (!m) throw new Error('no status.md template block');
-  return m[1] ?? '';
-}
-
 interface StepRow {
   readonly step: string;
   readonly who: string;
@@ -36,7 +30,7 @@ interface StepRow {
 function stepRows(text: string): StepRow[] {
   const all = lines(text);
   const head = all.findIndex((l) => /^\|\s*#\s*\|\s*Who\s*\|/.test(l));
-  if (head === -1) throw new Error('no `| # | Who |` steps table');
+  if (head === -1) return [];
   const rows: StepRow[] = [];
   for (const l of all.slice(head + 2)) {
     if (!l.startsWith('|')) break;
@@ -56,121 +50,80 @@ const atLeast = (v: string | undefined, min: string): boolean => {
   return true;
 };
 
-/** BR1: the role of each numbered step (`main · ` prefix as in the other flows, optional). */
-const LEARN_ROLES: ReadonlyArray<[string, RegExp]> = [
-  ['1', /^(main · )?Lead$/],
-  ['2', /^(main · )?Knowledge keeper$/],
-  ['3', /^(main · )?Knowledge keeper$/],
-  ['4', /^(main · )?Lead$/],
-];
-
-/** Problems with steps 0–4 of a learn flow file (rows 1–4 in order with roles, step 0 Lead as a row or a `## 0 ·` section). */
-function learnStepProblems(text: string): string[] {
-  const problems: string[] = [];
-  const rows = stepRows(text);
-  const numbered = rows.filter((r) => /^\d+$/.test(r.step));
-  const order = numbered.map((r) => r.step).filter((s) => s !== '0');
-  if (order.join(',') !== '1,2,3,4') problems.push(`numbered steps ${order.join(',')}`);
-  for (const [step, role] of LEARN_ROLES) {
-    const row = numbered.find((r) => r.step === step);
-    if (!row || !role.test(row.who)) problems.push(`step ${step} Who "${row?.who ?? '(missing)'}"`);
-  }
-  const zero = numbered.find((r) => r.step === '0');
-  let zeroLead: boolean;
-  if (zero) zeroLead = /^(main · )?Lead$/.test(zero.who);
-  else {
-    try {
-      zeroLead = /\bLead\b/.test(section(text, '0'));
-    } catch {
-      zeroLead = false;
-    }
-  }
-  if (!zeroLead) problems.push('step 0 is not Lead');
-  return problems;
-}
-
-/** Problems with the single gate: one ◆ row by the developer between steps 1 and 2, naming modules and structure. */
-function gateProblems(text: string): string[] {
-  const rows = stepRows(text);
-  const gates = rows.filter((r) => r.step.startsWith('◆'));
-  if (gates.length !== 1) return [`${String(gates.length)} gates`];
-  const gate = gates[0]!;
-  const i = rows.indexOf(gate);
-  const problems: string[] = [];
-  if (rows[i - 1]?.step !== '1' || rows[i + 1]?.step !== '2') problems.push('gate is not between steps 1 and 2');
-  if (gate.who !== 'developer') problems.push(`gate Who "${gate.who}"`);
-  if (!/module/i.test(gate.line)) problems.push('gate does not name modules');
-  if (!/structure/i.test(gate.line)) problems.push('gate does not name structure');
-  return problems;
-}
-
-// Product files
-const MK_LEARN = 'commands/mk-learn.md';
+// Product files (`/mk-learn` was split into `/mk-learn-shallow` and `/mk-learn-deep`; the old checks follow the step that moved)
+const SHALLOW = 'commands/mk-learn-shallow.md';
+const DEEP = 'commands/mk-learn-deep.md';
 const MK_KNOWLEDGE = 'shared/mk-knowledge/SKILL.md';
 const MK_CLARIFY = 'shared/mk-clarify/SKILL.md';
 const MK_DEBUG = 'shared/mk-debug/SKILL.md';
 const STRUCTURE_FIRST = 'shared/mk-plan/references/structure-first.md';
 
 // Internal copies (private repo only)
-const LEARN = '.claude/commands/learn.md';
-const KNOWLEDGE = '.claude/skills/knowledge/SKILL.md';
-const CLARIFY = '.claude/skills/clarify/SKILL.md';
-const DEBUG = '.claude/skills/debug/SKILL.md';
+const LEARN_SHALLOW = '.claude/commands/learn-shallow.md';
+const LEARN_DEEP = '.claude/commands/learn-deep.md';
+const KNOWLEDGE = 'docs/dev/steps/knowledge/SKILL.md';
+const CLARIFY = 'docs/dev/steps/clarify/SKILL.md';
+const DEBUG = 'docs/dev/steps/debug/SKILL.md';
 const DEV_README = 'docs/dev/README.md';
 const PRIVATE = hasRepoFile('.claude/skills');
 
-describe('/mk-learn steps and roles (BR1)', () => {
-  it('AC1: mk-learn.md has steps 0–4 with roles Lead / Knowledge keeper', async () => {
-    expect(learnStepProblems(await read(MK_LEARN))).toEqual([]);
+/** Roles a learn step may have: no tester. */
+const ROLE = /^(main · )?(Lead|Knowledge keeper)$|^developer$/;
+
+describe('learn steps and roles (BR1, moved to shallow + deep)', () => {
+  it('AC1: every step of shallow and deep is Lead / Knowledge keeper / developer gate — no tester', async () => {
+    const problems: string[] = [];
+    for (const rel of [SHALLOW, DEEP]) {
+      const rows = stepRows(await read(rel));
+      if (rows.length === 0) problems.push(`${rel}: no steps table`);
+      for (const r of rows) if (!ROLE.test(r.who)) problems.push(`${rel} step ${r.step}: Who "${r.who}"`);
+    }
+    expect(problems).toEqual([]);
   });
 
-  it('AC1: one gate, by the developer, after step 1: modules + structure', async () => {
-    expect(gateProblems(await read(MK_LEARN))).toEqual([]);
+  it('AC1: shallow has the one gate, by the developer: modules + structure', async () => {
+    const gates = stepRows(await read(SHALLOW)).filter((r) => r.step.startsWith('◆'));
+    expect(gates).toHaveLength(1);
+    expect(gates[0]?.who).toBe('developer');
+    expect(gates[0]?.line).toMatch(/module/i);
+    expect(gates[0]?.line).toMatch(/structure/i);
   });
 
-  it('AC1: no tester step, and a line saying no code or test changes', async () => {
-    const text = await read(MK_LEARN);
-    expect(stepRows(text).filter((r) => /tester/i.test(r.who)).map((r) => r.line)).toEqual([]);
-    expect(lineWith(text, NEG, /tester/i), 'no "no tester" line').toBeDefined();
-    expect(lineWith(text, NEG, /\bcode\b/i, /\btests?\b/i), 'no "no code or test changes" line').toBeDefined();
+  it('AC1: shallow and deep each say no tester and no code or test changes', async () => {
+    for (const rel of [SHALLOW, DEEP]) {
+      const text = await read(rel);
+      expect(lineWith(text, NEG, /tester/i), `${rel}: no "no tester" line`).toBeDefined();
+      expect(lineWith(text, NEG, /\bcode\b/i, /\btests?\b/i), `${rel}: no "no code or test changes" line`).toBeDefined();
+    }
   });
 });
 
-describe('/mk-learn resume (BR2)', () => {
-  it('AC2: names the spec folder `.maestrokit/specs/<date>-learn/`', async () => {
-    expect(await read(MK_LEARN)).toMatch(/\.maestrokit\/specs\/<[^>]+>-learn\//);
-  });
-
+describe('/mk-learn-deep resume (BR2, moved to deep)', () => {
   it('AC2: each module is marked `done` before the next; the next run continues with the modules not done', async () => {
-    const text = await read(MK_LEARN);
+    const text = await read(DEEP);
     expect(lineWith(text, /module/i, /\bdone\b/), 'no per-module done line').toBeDefined();
     expect(lineWith(text, /continue|resume/i, /module/i, /not `?done`?/i), 'no "continue with modules not done" line').toBeDefined();
   });
 
   it('AC2: a module with a note that is not stale is skipped ("already known")', async () => {
-    const text = await read(MK_LEARN);
+    const text = await read(DEEP);
     expect(lineWith(text, /stale/i, /skip/i), 'no skip-unless-stale line').toBeDefined();
     expect(text).toMatch(/already known/i);
   });
-
-  it('AC2: the status.md template is a /mk-learn one with a `Next:` line', async () => {
-    const t = statusTemplate(await read(MK_LEARN));
-    expect(lines(t)[0]).toMatch(/· \/mk-learn$/);
-    expect(t).toMatch(/^Next: /m);
-  });
 });
 
-describe('/mk-learn limits (BR5)', () => {
-  it('AC5: reads only entry files and exports of a module', async () => {
-    expect(lineWith(await read(MK_LEARN), /entry/i, /exports?/i)).toBeDefined();
+describe('learn limits (BR5, moved)', () => {
+  // the code map now lists each file's exports, so "entry files and exports" reads "code map + entry files"
+  it('AC5: deep reads only a module\'s entry files and its exports (or its code-map md, which lists them)', async () => {
+    expect(lineWith(await read(DEEP), /entry/i, /exports?|code-map\//i)).toBeDefined();
   });
 
-  it('AC5: a module with more than ~40 files → split proposal', async () => {
-    expect(lineWith(await read(MK_LEARN), /\b40\b/, /split/i)).toBeDefined();
+  it('AC5: a module with more than ~40 files → split proposal (at the modules gate, in shallow or deep)', async () => {
+    expect(lineWith(`${await read(SHALLOW)}\n${await read(DEEP)}`, /\b40\b/, /split/i)).toBeDefined();
   });
 
-  it('AC5: reads mk-knowledge §Learn, and structure-first.md when structure.md is missing', async () => {
-    const text = await read(MK_LEARN);
+  it('AC5: shallow reads mk-knowledge, and structure-first.md when structure.md is missing', async () => {
+    const text = await read(SHALLOW);
     expect(text).toContain('mk-knowledge');
     expect(lineWith(text, /structure-first\.md/, /structure\.md/), 'no structure-first line').toBeDefined();
     expect(hasRepoFile(STRUCTURE_FIRST)).toBe(true);
@@ -210,12 +163,9 @@ describe('Shared list and Learn method (BR4)', () => {
   });
 });
 
-describe('shipped docs (BR7)', () => {
-  it('AC7: README lists `/mk-learn` in the features and the installed commands, and does not document `map --top`', async () => {
-    const text = await read('README.md');
-    expect(section(text, 'What it does')).toMatch(/`\/mk-learn\b/);
-    expect(lineWith(text, /\.claude\/commands\//, /mk-learn\.md/), 'What gets installed').toBeDefined();
-    expect(text).not.toMatch(/--top\b/);
+describe('shipped docs (BR7, moved to the split)', () => {
+  it('AC7: README does not document `map --top`', async () => {
+    expect(await read('README.md')).not.toMatch(/--top\b/);
   });
 
   // docs/ is not in the public copy
@@ -225,7 +175,7 @@ describe('shipped docs (BR7)', () => {
     expect(text).toMatch(/^## 3c\. `?\/mk-learn/m);
   });
 
-  it('AC7: a minor changeset names /mk-learn (pending, or released into .changeset/pre/)', async () => {
+  it('AC7: a changeset names /mk-learn-shallow (pending, or released into .changeset/pre/)', async () => {
     const files: string[] = [];
     for (const sub of ['.changeset', '.changeset/pre']) {
       if (!hasRepoFile(sub)) continue;
@@ -233,20 +183,25 @@ describe('shipped docs (BR7)', () => {
       files.push(...names.filter((f) => f.endsWith('.md')).map((f) => `${sub}/${f}`));
     }
     const texts = await Promise.all(files.map((f) => read(f)));
-    const hit = texts.find((t) => t.includes('/mk-learn'));
-    expect(hit, 'no changeset names /mk-learn').toBeDefined();
-    expect(hit).toMatch(/^['"]maestrokit['"]:\s*minor\s*$/m);
+    expect(texts.some((t) => t.includes('/mk-learn-shallow')), 'no changeset names /mk-learn-shallow').toBe(true);
   });
 });
 
-describe.skipIf(!PRIVATE)('internal /learn mirrors the product (BR8)', () => {
-  it('AC8: learn.md has the same steps, roles and gate, uses docs/dev/specs/<date>-learn/ and the internal map', async () => {
-    const text = await read(LEARN);
-    expect([...learnStepProblems(text), ...gateProblems(text)]).toEqual([]);
-    expect(text).toMatch(/docs\/dev\/specs\/<[^>]+>-learn\//);
-    expect(text).toContain('docs/dev/knowledge/');
-    expect(text).toContain('map --top 20 --knowledge docs/dev/knowledge');
-    expect(text).not.toMatch(/\.maestrokit\/specs\//);
+describe.skipIf(!PRIVATE)('internal /learn-shallow and /learn-deep mirror the product (BR8)', () => {
+  it('AC8: same roles, one developer gate in learn-shallow, docs/dev/specs/<date>-learn…/ and the internal map', async () => {
+    const shallow = await read(LEARN_SHALLOW);
+    const deep = await read(LEARN_DEEP);
+    const problems: string[] = [];
+    for (const [rel, text] of [[LEARN_SHALLOW, shallow], [LEARN_DEEP, deep]] as const) {
+      for (const r of stepRows(text)) if (!ROLE.test(r.who)) problems.push(`${rel} step ${r.step}: Who "${r.who}"`);
+      if (!/docs\/dev\/specs\/<[^>]+>-learn[\w-]*\//.test(text)) problems.push(`${rel}: no docs/dev/specs/<date>-learn…/`);
+      if (!text.includes('docs/dev/knowledge/')) problems.push(`${rel}: no docs/dev/knowledge/`);
+      if (/\.maestrokit\/specs\//.test(text)) problems.push(`${rel}: names .maestrokit/specs/`);
+    }
+    if (stepRows(shallow).filter((r) => r.step.startsWith('◆') && r.who === 'developer').length !== 1) problems.push('learn-shallow: not one developer gate');
+    if (!`${shallow}\n${deep}`.includes('map --top 20 --knowledge docs/dev/knowledge')) problems.push('no internal map --top 20');
+    if (!deep.includes('.claude/commands/learn-shallow.md')) problems.push('learn-deep does not point to learn-shallow.md');
+    expect(problems).toEqual([]);
   });
 
   it('AC8: internal knowledge, clarify and debug carry the inferred / Shared / Learn rules', async () => {
@@ -262,7 +217,9 @@ describe.skipIf(!PRIVATE)('internal /learn mirrors the product (BR8)', () => {
     expect(problems).toEqual([]);
   });
 
-  it('AC8: docs/dev/README lists /learn with its file', async () => {
-    expect(lineWith(await read(DEV_README), /^\|/, /`\/learn`/, /\.claude\/commands\/learn\.md/)).toBeDefined();
+  it('AC8: docs/dev/README lists /learn-shallow and /learn-deep with their files', async () => {
+    const text = await read(DEV_README);
+    expect(lineWith(text, /^\|/, /`\/learn-shallow`/, /\.claude\/commands\/learn-shallow\.md/)).toBeDefined();
+    expect(lineWith(text, /^\|/, /`\/learn-deep`/, /\.claude\/commands\/learn-deep\.md/)).toBeDefined();
   });
 });

@@ -7,10 +7,10 @@ Input: `$ARGUMENTS`. Run `.claude/commands/mk-fix.md` exactly, with these change
 
 - **One agent:** `main · Lead`, `Analyst`, `Debugger`, `Developer`, `Knowledge keeper` as in `mk-fix.md`.
 - **No mk-tester.** Steps 2 and 5 are `skipped` in `status.md`; nothing replaces them.
-- **No new tests.** Never write, suggest or propose tests; do not load `mk-test` or `rn-testing` / `flutter-testing`.
+- **No new tests.** Never write, suggest or propose tests; do not load `mk-test` or the project's testing skill (`*-testing`).
 - **The gate stays:** the developer still approves the cause and the fix.
 - **Manual check steps:** the Analyst writes them in `bug.md` for every AC; the gate shows them.
-- **Step 0** still records the baseline (`npx maestrokit verify --save-baseline`).
+- **Step 0** still records the baseline (`npx maestrokit verify --save-baseline`); a step it reports `no command` → ask once for it, write `.maestrokit/config.yml` `commands:` and record the baseline again (as in `/mk-feat`).
 - **Step 4** ends with the full `npx maestrokit verify`; only failures that are not in the baseline count. A new failure → fix the code; an existing test that now looks wrong → stop and ask (never edit, skip or weaken it).
 
 ## Report

@@ -7,7 +7,6 @@ import { ConfigSchema, DEFAULT_CONFIG } from '../../src/core/schemas/config.js';
 import { ProjectManifestSchema } from '../../src/core/schemas/manifest.js';
 import { InstallRecordSchema } from '../../src/core/schemas/record.js';
 import { SkillFrontmatterSchema } from '../../src/core/schemas/skill.js';
-import { StackProfileSchema } from '../../src/core/schemas/stack.js';
 import { REPO_ROOT } from '../helpers/temp.js';
 
 const role = { name: 'test-design', description: 'd', kind: 'role', tier: 1, version: '1.0.0' };
@@ -53,33 +52,7 @@ describe('schemas against the real product content (moved from src/core/schemas/
     expect(failures).toEqual([]);
     expect(count).toBeGreaterThan(0);
   });
-
-  it('the react-native stack.yaml parses, keeps expo before bare and fills default skill lists', async () => {
-    const raw: unknown = parse(
-      await readFile(path.join(REPO_ROOT, 'tech', 'frameworks', 'react-native', 'stack.yaml'), 'utf8'),
-    );
-    const profile = StackProfileSchema.parse(raw);
-    expect(Object.keys(profile.variants)).toEqual(['expo', 'bare']);
-    expect(profile.variants.bare?.detect).toEqual({ otherwise: true });
-    expect(profile.variants.bare?.extra_core_skills).toEqual([]);
-  });
-});
-
-describe('StackProfileSchema', () => {
-  const base = {
-    id: 'x',
-    detect: { manifest: 'package.json', dependency: 'x' },
-    core_skills: [],
-    library_ecosystem: 'npm',
-  };
-  it('rejects a variant detect that is neither a dependency nor otherwise: true', () => {
-    expect(
-      StackProfileSchema.safeParse({ ...base, variants: { a: { detect: { file: 'ios/Podfile' } } } }).success,
-    ).toBe(false);
-    expect(StackProfileSchema.safeParse({ ...base, variants: { a: { detect: { otherwise: false } } } }).success).toBe(
-      false,
-    );
-  });
+  // Removed for git-required init (stack profiles removed): the react-native stack.yaml test and StackProfileSchema — stack profiles are deleted.
 });
 
 describe('ProjectManifestSchema', () => {

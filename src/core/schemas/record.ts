@@ -16,9 +16,11 @@ export const InstallRecordSchema = z.strictObject({
     .nullable()
     .optional(),
   /** Agents installed for; missing (records from before Codex support) = Claude Code only. */
-  agents: z.array(z.enum(['claude', 'codex'])).optional(),
+  agents: z.array(z.enum(['claude', 'codex', 'antigravity', 'cursor'])).optional(),
   /** The AGENTS.md that holds the maestrokit block (Codex); `created` when init made the file. */
   agentsMd: z.strictObject({ path: z.string(), created: z.boolean() }).nullable().optional(),
+  /** Stack skills added with `skills add`, sorted; missing = none. */
+  skills: z.array(z.string()).optional(),
 });
 
 export type InstallRecord = z.infer<typeof InstallRecordSchema>;

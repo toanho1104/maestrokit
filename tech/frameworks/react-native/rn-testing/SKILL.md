@@ -3,7 +3,9 @@ name: rn-testing
 description: How to write React Native tests with Jest + React Native Testing Library (queries, user events, async, mocks, traceability). Used by mk-tester to write and check tests; the main agent reads it to understand them.
 kind: core
 tier: 2
-version: 1.1.0
+version: 1.2.1
+detect:
+  - { manifest: package.json, dependency: react-native }
 frameworks: [react-native]
 libraries: ["@testing-library/react-native", jest]
 inspired_by: [React Native Testing Library docs 14.x (MIT)]
@@ -11,7 +13,7 @@ inspired_by: [React Native Testing Library docs 14.x (MIT)]
 
 # rn-testing
 
-**Project first.** Use the project's test setup, helpers (custom `render`, providers) and mocking style. The commands come from the stack profile and `package.json` scripts.
+**Project first.** Use the project's test setup, helpers (custom `render`, providers) and mocking style. The commands come from `.maestrokit/config.yml` `commands:` and `package.json` scripts.
 
 ## Rules
 - **RT-01 Test behavior, not internals.** Assert what the user sees and does. Do not assert on state variables, hook internals or private function names.
@@ -40,7 +42,7 @@ inspired_by: [React Native Testing Library docs 14.x (MIT)]
 - [ ] No `act(...)` around render or events; no manual `cleanup()`
 - [ ] Every test name carries an AC/TC ID
 - [ ] No `@ts-ignore`, `eslint-disable`, `any`, `.only` or `.skip` in tests
-- [ ] Related tests pass: `test_related` from the stack profile
+- [ ] Related tests pass: `test_related` from `.maestrokit/config.yml` `commands:`
 
 ## References (open only when needed)
 - `references/examples.md`: a login form test, mocking an API hook, testing a custom hook.

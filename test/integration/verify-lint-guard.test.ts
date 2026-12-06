@@ -57,12 +57,13 @@ describe('verify lint guard — no ESLint config (BR10, AC11)', () => {
     expect(await ran(p, 'eslint')).toBe(false);
   });
 
-  it('AC11: no lint script, stack.yaml lint fallback "eslint ." without config → skipped, not run', async () => {
+  // Changed for git-required init (BR6, AC7): a leftover stack.yaml lint is not read — lint has no command at all.
+  it('AC11: no lint script, a leftover stack.yaml lint "eslint ." → skipped with "no command", not run', async () => {
     const p = await project({
       scripts: { typecheck: PASSING_SCRIPTS.typecheck!, test: PASSING_SCRIPTS.test! },
       stackCommands: { typecheck: step('typecheck-fb'), test_all: step('test-fb'), lint: 'eslint .' },
     });
-    expect(await lintOf(p.dir)).toMatchObject({ status: 'skipped', note: 'no ESLint config' });
+    expect(await lintOf(p.dir)).toMatchObject({ status: 'skipped', note: 'no command — set commands.lint in .maestrokit/config.yml' });
     expect(await ran(p, 'eslint')).toBe(false);
   });
 

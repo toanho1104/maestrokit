@@ -20,11 +20,9 @@ const ALWAYS = [
   'Bash(git show:*)',
   'Bash(git ls-files:*)',
 ];
-const RN = ['npx tsc', 'npx jest', 'npx eslint', 'npm test', 'npm run test', 'npm run typecheck', 'npm run lint'].map(
-  (p) => `Bash(${p}:*)`,
-);
-const EXPO = ['Bash(npx expo lint:*)'];
-const FLUTTER = ['flutter analyze', 'flutter test', 'dart format'].map((p) => `Bash(${p}:*)`);
+// Changed for git-required init (BR2): init seeds no command into config.yml and reads no stack profile, so every project gets
+// the always rules only (plus `<manager> run <name>` for existing scripts — the fixtures here have none). The RN / Flutter
+// rule lists (seeded `npx tsc`, `npx jest`; `flutter analyze`, `flutter test`, `dart format`) were removed.
 const INVALID_WARNING = '.claude/settings.local.json is not valid — no command rules added';
 const json = (value: unknown): string => `${JSON.stringify(value, null, 2)}\n`;
 const summaryLine = (n: number): string => `  ${n} command rule${n === 1 ? '' : 's'} added to .claude/settings.local.json`;
@@ -71,11 +69,11 @@ function excludeBlock(text: string): string[] {
 }
 
 describe('init settings file — rules per stack (AC1, AC2, BR1–BR3)', () => {
-  it('AC1: RN Expo project without the file → created with always + RN + Expo rules, valid JSON, 2-space indent + newline', async () => {
+  it('AC1: RN Expo project without the file → created with the always rules only (no seeded command), valid JSON, 2-space indent + newline', async () => {
     const s = await project('expo');
     await initIn(s.projectDir);
     const text = await readFile(settingsPath(s.projectDir), 'utf8');
-    const expected = { permissions: { allow: [...ALWAYS, ...RN, ...EXPO] } };
+    const expected = { permissions: { allow: ALWAYS } };
     expect(JSON.parse(text)).toEqual(expected);
     expect(text).toBe(json(expected));
   });
@@ -91,13 +89,13 @@ describe('init settings file — rules per stack (AC1, AC2, BR1–BR3)', () => {
     const s = await project('bare', { files: { '.claude/settings.json': shared } });
     await initIn(s.projectDir);
     expect(await readFile(path.join(s.projectDir, '.claude', 'settings.json'), 'utf8')).toBe(shared);
-    expect(await readSettings(s.projectDir)).toEqual({ permissions: { allow: [...ALWAYS, ...RN] } });
+    expect(await readSettings(s.projectDir)).toEqual({ permissions: { allow: ALWAYS } });
   });
 
-  it('AC2: Flutter project → always + Flutter rules', async () => {
+  it('AC2: Flutter project → always rules only (git-required init: no Flutter rule)', async () => {
     const s = await flutterProject();
     await initIn(s.projectDir);
-    expect(await readSettings(s.projectDir)).toEqual({ permissions: { allow: [...ALWAYS, ...FLUTTER] } });
+    expect(await readSettings(s.projectDir)).toEqual({ permissions: { allow: ALWAYS } });
   });
 
   it.each([['node-only'], ['no-manifest']] as const)('AC2: no-stack project (%s) → always rules only', async (fixture) => {
@@ -106,11 +104,7 @@ describe('init settings file — rules per stack (AC1, AC2, BR1–BR3)', () => {
     expect(await readSettings(s.projectDir)).toEqual({ permissions: { allow: ALWAYS } });
   });
 
-  it('AC2: no git → the file is still written', async () => {
-    const s = await project('bare', { git: false });
-    await initIn(s.projectDir);
-    expect(await readSettings(s.projectDir)).toEqual({ permissions: { allow: [...ALWAYS, ...RN] } });
-  });
+  // Removed for git-required init (BR1): "no git → the file is still written" — init stops with NOT_A_GIT_REPO (init-git-learn.test.ts AC1).
 });
 
 describe('init settings file — merge (AC3, BR3)', () => {
@@ -122,7 +116,7 @@ describe('init settings file — merge (AC3, BR3)', () => {
     };
     const s = await project('bare', { files: { [SETTINGS_REL]: json(existing) } });
     await initIn(s.projectDir);
-    const added = [...ALWAYS, ...RN].filter((r) => r !== 'Bash(git diff:*)');
+    const added = ALWAYS.filter((r) => r !== 'Bash(git diff:*)');
     const text = await readFile(settingsPath(s.projectDir), 'utf8');
     expect(text).toBe(
       json({ ...existing, permissions: { ...existing.permissions, allow: ['Bash(make:*)', 'Bash(git diff:*)', ...added] } }),
@@ -130,7 +124,7 @@ describe('init settings file — merge (AC3, BR3)', () => {
   });
 
   it('AC3: every rule already present → the file stays byte for byte', async () => {
-    const before = `{"permissions":{"allow":${JSON.stringify(['Bash(mine:*)', ...ALWAYS, ...RN])}}}`;
+    const before = `{"permissions":{"allow":${JSON.stringify(['Bash(mine:*)', ...ALWAYS])}}}`;
     const s = await project('bare', { files: { [SETTINGS_REL]: before } });
     await initIn(s.projectDir);
     expect(await readFile(settingsPath(s.projectDir), 'utf8')).toBe(before);
@@ -170,24 +164,24 @@ describe('init install record (AC5, BR5)', () => {
     const s = await project('expo');
     await initIn(s.projectDir);
     const record = await readRecord(s.projectDir);
-    expect(record.settings).toEqual({ path: SETTINGS_REL, created: true, added: [...ALWAYS, ...RN, ...EXPO] });
+    expect(record.settings).toEqual({ path: SETTINGS_REL, created: true, added: ALWAYS });
     expect(InstallRecordSchema.safeParse(record).success).toBe(true);
   });
 
   it('AC5: merged file → created: false, added = only the rules this run added', async () => {
-    const s = await project('bare', { files: { [SETTINGS_REL]: json({ permissions: { allow: ['Bash(npx jest:*)', 'Bash(x:*)'] } }) } });
+    const s = await project('bare', { files: { [SETTINGS_REL]: json({ permissions: { allow: ['Bash(git log:*)', 'Bash(x:*)'] } }) } });
     await initIn(s.projectDir);
     const record = await readRecord(s.projectDir);
     expect(record.settings).toEqual({
       path: SETTINGS_REL,
       created: false,
-      added: [...ALWAYS, ...RN].filter((r) => r !== 'Bash(npx jest:*)'),
+      added: ALWAYS.filter((r) => r !== 'Bash(git log:*)'),
     });
     expect(InstallRecordSchema.safeParse(record).success).toBe(true);
   });
 
   it('AC5: every rule already present → settings { path, created: false, added: [] } (coordinator decision, step 5)', async () => {
-    const s = await project('bare', { files: { [SETTINGS_REL]: json({ permissions: { allow: [...ALWAYS, ...RN] } }) } });
+    const s = await project('bare', { files: { [SETTINGS_REL]: json({ permissions: { allow: ALWAYS } }) } });
     await initIn(s.projectDir);
     const record = await readRecord(s.projectDir);
     expect(record.settings).toEqual({ path: SETTINGS_REL, created: false, added: [] });
@@ -249,13 +243,13 @@ describe('init summary line (AC8, BR8)', () => {
     const s = await project('expo');
     const { out } = await initIn(s.projectDir);
     const all = lines(out.stdout());
-    const line = summaryLine(ALWAYS.length + RN.length + EXPO.length);
+    const line = summaryLine(ALWAYS.length); // Changed for git-required init: 6 (always rules only)
     expect(all).toContain(line);
     expect(all.indexOf(line)).toBeLessThan(all.indexOf('Done. Type `/mk-feat <description>` to start.'));
   });
 
   it('AC8: one rule added → singular "  1 command rule added to .claude/settings.local.json"', async () => {
-    const present = [...ALWAYS, ...RN].filter((r) => r !== 'Bash(npm run lint:*)');
+    const present = ALWAYS.filter((r) => r !== 'Bash(git log:*)');
     const s = await project('bare', { files: { [SETTINGS_REL]: json({ permissions: { allow: present } }) } });
     const { out } = await initIn(s.projectDir);
     expect(lines(out.stdout())).toContain('  1 command rule added to .claude/settings.local.json');
@@ -263,7 +257,7 @@ describe('init summary line (AC8, BR8)', () => {
   });
 
   it('AC8: nothing added (all present) → no command-rules line at all', async () => {
-    const s = await project('bare', { files: { [SETTINGS_REL]: json({ permissions: { allow: [...ALWAYS, ...RN] } }) } });
+    const s = await project('bare', { files: { [SETTINGS_REL]: json({ permissions: { allow: ALWAYS } }) } });
     const { out } = await initIn(s.projectDir);
     expect(out.all()).not.toMatch(/command rules? added/);
   });

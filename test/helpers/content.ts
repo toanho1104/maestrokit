@@ -112,8 +112,11 @@ export async function sourceRuleFiles(): Promise<string[]> {
   return names.filter((f) => f.endsWith('.md')).map((f) => `rules/${f}`).sort();
 }
 
-/** Absolute path of the one stack profile in the repo. */
-export const RN_PROFILE_PATH = path.join(REPO_ROOT, 'tech', 'frameworks', 'react-native', 'stack.yaml');
+/**
+ * The React Native stack profile as older installs copied it (fixtures/legacy/); the package no longer ships stack profiles.
+ * Changed for git-required init (BR2): read only to name the stack skills an old install held.
+ */
+export const RN_PROFILE_PATH = path.join(REPO_ROOT, 'fixtures', 'legacy', 'react-native-stack.yaml');
 
 interface RawVariant {
   extra_core_skills?: string[];
@@ -125,7 +128,7 @@ interface RawProfile {
   variants: Record<string, RawVariant>;
 }
 
-/** Stack skill names for a variant, read from stack.yaml: core + variant extra + variant task skills. */
+/** Stack skill names an old install held for a variant, read from the legacy stack.yaml: core + variant extra + variant task skills. */
 export async function stackSkillNames(variant: string): Promise<string[]> {
   const profile = parse(await readFile(RN_PROFILE_PATH, 'utf8')) as RawProfile;
   const v = profile.variants[variant];
@@ -133,7 +136,7 @@ export async function stackSkillNames(variant: string): Promise<string[]> {
   return [...profile.core_skills, ...(v.extra_core_skills ?? []), ...(v.task_skills ?? [])].sort();
 }
 
-/** Process skills by convention (BR4): agents/<role>/skills/<name>/ and shared/<name>/ with a SKILL.md. */
+/** Process (step) skills by convention (BR4): agents/<role>/skills/<name>/ and shared/<name>/ with a SKILL.md. */
 export async function processSkillNames(): Promise<string[]> {
   return (await sourceSkills())
     .filter((s) => /^agents\/[^/]+\/skills\/[^/]+$/.test(s.dir) || /^shared\/[^/]+$/.test(s.dir))
@@ -152,19 +155,24 @@ export interface ExpectedInstall {
   readonly commands: readonly string[];
   /** `.claude/agents/mk-*.md` */
   readonly agents: readonly string[];
-  /** skill names under `.claude/skills/` */
+  /** skill names under `.claude/skills/`: none — init installs no stack skill (git-required init BR2); step skills are under `.maestrokit/steps/` */
   readonly skills: readonly string[];
+  /** step skill names: folders under `.maestrokit/steps/` (the process skills) */
+  readonly steps: readonly string[];
   /** `.claude/rules/*.md` */
   readonly rules: readonly string[];
 }
 
-export async function expectedInstall(variant: string | null): Promise<ExpectedInstall> {
+/** What `init` installs for Claude Code. Changed for git-required init (BR2): the same for every project — no stack, no stack skill. */
+export async function expectedInstall(): Promise<ExpectedInstall> {
   const commands = (await sourceCommandFiles()).map((f) => `.claude/commands/${path.posix.basename(f)}`).sort();
   const agents = (await sourceRoleFiles()).map((f) => `.claude/agents/${path.posix.basename(f)}`).sort();
-  const stack = variant === null ? [] : await stackSkillNames(variant);
-  const skills = [...new Set([...(await processSkillNames()), ...stack])].sort();
+  // Changed for step skills out (BR1, BR4): process skills are no longer `.claude/skills/` folders.
+  // Changed for git-required init (BR2): stack skills come from the learn step / `skills add`, never from init.
+  const skills: string[] = [];
+  const steps = await processSkillNames();
   const rules = (await sourceRuleFiles()).map((f) => `.claude/rules/${path.posix.basename(f)}`).sort();
-  return { commands, agents, skills, rules };
+  return { commands, agents, skills, rules, steps };
 }
 
 /**

@@ -117,9 +117,10 @@ describe('commands load the rules, re-read step skills (BR7, AC7)', () => {
     expect(line, 'no "create status.md first" line in step 0').toBeDefined();
   });
 
+  // Changed for step skills out (BR3): the step skill path is `.maestrokit/steps/<skill>/SKILL.md`.
   it('AC7: mk-feat re-reads each step skill in every new session and after a compaction', async () => {
-    const line = lineWith(await read(MK_FEAT), /\.claude\/skills\/<[^>]+>\/SKILL\.md/);
-    expect(line, 'no `.claude/skills/<skill>/SKILL.md` line').toBeDefined();
+    const line = lineWith(await read(MK_FEAT), /\.maestrokit\/steps\/<[^>]+>\/SKILL\.md/);
+    expect(line, 'no `.maestrokit/steps/<skill>/SKILL.md` line').toBeDefined();
     expect(line).toMatch(/\bread/i);
     expect(line).toMatch(/new session/i);
     expect(line).toMatch(/compact/i);
@@ -165,8 +166,11 @@ describe.skipIf(!PRIVATE)('internal flow files (BR9, AC9)', () => {
   });
 
   // Frontmatter as text: some internal skills hold YAML that a strict parser refuses (e.g. `@scope/pkg` in a flow list).
-  const frontmatterText = async (name: string): Promise<string> =>
-    /^---\n([\s\S]*?)\n---/.exec(await read(`.claude/skills/${name}/SKILL.md`))?.[1] ?? '';
+  // Changed for step skills out (BR7): the internal step skills moved to docs/dev/steps/; the stack skills stay in .claude/skills/.
+  const frontmatterText = async (name: string): Promise<string> => {
+    const rel = STEP_SKILLS.includes(name) ? `docs/dev/steps/${name}/SKILL.md` : `.claude/skills/${name}/SKILL.md`;
+    return /^---\n([\s\S]*?)\n---/.exec(await read(rel))?.[1] ?? '';
+  };
 
   it.each(STEP_SKILLS)('AC9: internal step skill %s has disable-model-invocation: true and user-invocable: false', async (name) => {
     const fm = await frontmatterText(name);
@@ -200,9 +204,10 @@ describe.skipIf(!PRIVATE)('internal flow files (BR9, AC9)', () => {
     expect(lineWith(start, /status\.md/, /first/i), 'no "create status.md first" line in step 0').toBeDefined();
   });
 
+  // Changed for step skills out (BR7): the internal step skill path is `docs/dev/steps/<skill>/SKILL.md`.
   it('AC9: feat.md re-reads each step skill in every new session and after a compaction', async () => {
-    const line = lineWith(await read('.claude/commands/feat.md'), /\.claude\/skills\/<[^>]+>\/SKILL\.md/);
-    expect(line, 'no `.claude/skills/<skill>/SKILL.md` line').toBeDefined();
+    const line = lineWith(await read('.claude/commands/feat.md'), /docs\/dev\/steps\/<[^>]+>\/SKILL\.md/);
+    expect(line, 'no `docs/dev/steps/<skill>/SKILL.md` line').toBeDefined();
     expect(line).toMatch(/new session/i);
     expect(line).toMatch(/compact/i);
   });

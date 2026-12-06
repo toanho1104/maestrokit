@@ -7,7 +7,7 @@ import { removeDir } from '../helpers/temp.js';
 import { pathWith } from '../helpers/verify-project.js';
 
 // Dart package / Flutter plugin support AC7 (BR3, BR5, BR6). A pure Dart package installed by init: no package.json,
-// `.maestrokit/stack.yaml` = the shipped Dart profile, and a fake `dart` first on PATH that prints real Dart 3.14 output.
+// `.maestrokit/config.yml` with the Dart commands (changed for git-required init BR6: no stack.yaml step any more), and a fake `dart` first on PATH that prints real Dart 3.14 output.
 const cleanup: string[] = [];
 let savedPath: string | undefined;
 beforeEach(() => {
@@ -37,7 +37,7 @@ interface JsonReport { steps: JsonStep[]; ok: boolean }
 const json = (stdout: string): JsonReport => JSON.parse(stdout) as JsonReport;
 
 describe('verify in a Dart package — commands (AC7)', () => {
-  it('AC7: no package.json + Dart stack.yaml → `dart analyze` then `dart test`, typecheck not run', async () => {
+  it('AC7: no package.json + config.yml Dart commands → `dart analyze` then `dart test`, typecheck not run', async () => {
     const p = await dartPackage();
     const r = await run(p.dir, { json: true });
     expect(r.code, r.stderr).toBe(0);

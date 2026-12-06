@@ -4,7 +4,6 @@ import { readFile } from 'node:fs/promises';
 import path from 'node:path';
 import { execa } from 'execa';
 import { describe, expect, it } from 'vitest';
-import { parse } from 'yaml';
 import { planStructureItem } from '../helpers/content.js';
 import { REPO_ROOT } from '../helpers/temp.js';
 
@@ -28,28 +27,16 @@ const greater = (a: number[], b: number[]): boolean => {
 };
 
 describe('mk-plan — Dart package and Flutter plugin (BR8, AC9)', () => {
-  // The install command moved from mk-plan to the Dart profile (`commands.install`).
-  it('AC9: a Dart package installs with `dart pub add` (mk-plan or the Dart profile)', async () => {
-    if ((await read(MK_PLAN)).includes('dart pub add')) return;
-    const c = (parse(await read('tech/languages/dart/stack.yaml')) as { commands: Record<string, unknown> }).commands;
-    expect(c.install).toBe('dart pub add {pkg}');
-  });
+  // Removed for git-required init (stack profiles removed): "a Dart package installs with `dart pub add` (mk-plan or the Dart profile)" — the Dart
+  // profile is deleted; the install command comes from config.yml `commands.install`.
 
-  // Test-runner detection may move to `.maestrokit/stack.yaml` `test_detect`; then the profiles carry the names.
-  it('AC9: test setup check: Dart package → `test` in dev_dependencies; plugin → flutter_test (mk-plan or test_detect)', async () => {
+  // Changed in stack-free core (AC7, BR6): mk-plan's test-setup check is stack-neutral; the per-stack facts stay in the profiles.
+  // Changed for git-required init (stack profiles removed): the profiles are deleted, so only the mk-plan part is checked.
+  it('AC9: test setup check is neutral in mk-plan (config test command, test script, manifest dev dependencies)', async () => {
     const step = section(await read(MK_PLAN), 'Test setup');
-    if (!/Dart package/i.test(step)) {
-      expect(step).toContain('test_detect');
-      const detect = async (rel: string): Promise<string> => JSON.stringify((parse(await read(rel)) as { test_detect: unknown }).test_detect);
-      expect(await detect('tech/languages/dart/stack.yaml')).toContain('dev_dependencies.test');
-      expect(await detect('tech/frameworks/flutter/stack.yaml')).toContain('dev_dependencies.flutter_test');
-      return;
-    }
-    const dartLine = step.split('\n').find((l) => /Dart package/i.test(l)) ?? '';
-    expect(dartLine, step).toMatch(/`test`/);
-    expect(step).toContain('dev_dependencies');
-    expect(step).toContain('flutter_test');
-    expect(step).toMatch(/plugin/i);
+    expect(step).toMatch(/`test` command in `\.maestrokit\/config\.yml`/);
+    expect(step).toMatch(/test script/i);
+    expect(step).toMatch(/manifest's dev dependencies/i);
   });
 
   it('AC9: structure item: plugin / Dart package keep the package layout (lib/, lib/src/, test/, example/), no template', async () => {

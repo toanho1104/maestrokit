@@ -5,7 +5,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { MaestroError } from '../../src/core/errors.js';
 import { gitExcludePath, gitStatus } from '../helpers/git.js';
 import { initIn, initRejects, setupProject, type ProjectSetup } from '../helpers/project.js';
-import { FLUTTER_APP_PUBSPEC, FLUTTER_CORE_SKILLS } from '../helpers/pubspec.js';
+import { FLUTTER_APP_PUBSPEC } from '../helpers/pubspec.js';
 import { exists, listTree, removeDir, snapshotTree } from '../helpers/temp.js';
 
 // TV-04: a fresh file in a folder init just created cannot be made unwritable by real means
@@ -71,7 +71,7 @@ describe('init rollback of the exclude folder (BR2)', () => {
 
 // Flutter init (BR3): the same rollback for a Flutter project.
 describe('init rollback in a Flutter project (BR3)', () => {
-  it('AC9: the exclude write fails after the Flutter files were placed → no new file left, exclude restored; re-run installs Flutter', async () => {
+  it('AC9: the exclude write fails after the Flutter project files were placed → no new file left, exclude restored; re-run installs', async () => {
     const s = await setupProject('no-manifest', { files: { 'pubspec.yaml': FLUTTER_APP_PUBSPEC } });
     cleanup.push(s.root);
     const excludePath = await gitExcludePath(s.projectDir);
@@ -86,11 +86,8 @@ describe('init rollback in a Flutter project (BR3)', () => {
     expect(await exists(path.join(s.projectDir, '.claude'))).toBe(false);
     expect(await gitStatus(s.repoDir)).toEqual([]);
     await initIn(s.projectDir);
-    const skills = await listTree(path.join(s.projectDir, '.claude', 'skills'));
-    for (const n of FLUTTER_CORE_SKILLS)
-      expect(
-        skills.some((f) => f.startsWith(`${n}/`)),
-        n,
-      ).toBe(true);
+    // Changed for git-required init (BR2): the re-run installs the flow files and no stack skill (no Flutter profile).
+    expect(await exists(path.join(s.projectDir, '.claude', 'commands', 'mk-feat.md'))).toBe(true);
+    expect(await exists(path.join(s.projectDir, '.claude', 'skills'))).toBe(false);
   });
 });

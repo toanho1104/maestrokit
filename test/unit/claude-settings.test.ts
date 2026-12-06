@@ -1,12 +1,8 @@
 import { readFile, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
-import { parse } from 'yaml';
 import { ALWAYS_ALLOW, allowRules, planSettings } from '../../src/core/claude-settings.js';
-import { StackProfileSchema } from '../../src/core/schemas/stack.js';
-import { detectStack, loadStackProfiles, type DetectedStack } from '../../src/core/stack.js';
-import { DART_PUBSPEC, FLUTTER_APP_PUBSPEC, FLUTTER_PLUGIN_PUBSPEC } from '../helpers/pubspec.js';
-import { exists, makeTempDir, removeDir, REPO_ROOT, writeText } from '../helpers/temp.js';
+import { exists, makeTempDir, removeDir, writeText } from '../helpers/temp.js';
 
 // init allowlist — safe-command allowlist (BR1–BR4)
 
@@ -21,12 +17,10 @@ const ALWAYS = [
 const RN = ['npx tsc', 'npx jest', 'npx eslint', 'npm test', 'npm run test', 'npm run typecheck', 'npm run lint'].map(
   (p) => `Bash(${p}:*)`,
 );
-const EXPO = ['Bash(npx expo lint:*)'];
 const FLUTTER = ['flutter analyze', 'flutter test', 'dart format'].map((p) => `Bash(${p}:*)`);
 const DART = ['dart analyze', 'dart test', 'dart format'].map((p) => `Bash(${p}:*)`);
 const INVALID_WARNING = '.claude/settings.local.json is not valid — no command rules added';
 
-const profiles = () => loadStackProfiles(REPO_ROOT);
 const json = (value: unknown): string => `${JSON.stringify(value, null, 2)}\n`;
 
 const cleanup: string[] = [];
@@ -46,74 +40,56 @@ describe('ALWAYS_ALLOW (BR2)', () => {
   });
 });
 
-describe('allowRules (BR2)', () => {
-  it('AC1: RN Expo → always + RN + Expo rules, in that order', async () => {
-    const stack = detectStack({ dependencies: { 'react-native': '0.81.0', expo: '~54.0.0' } }, await profiles());
-    expect(allowRules(stack)).toEqual([...ALWAYS, ...RN, ...EXPO]);
+// Changed in stack-free core (BR3, AC5): rules come from config.yml commands and package.json scripts, not the profile.
+const sortedAfterAlways = (rules: readonly string[]): string[] => [...rules.slice(ALWAYS.length)].sort();
+const SCRIPTS = ['typecheck', 'lint', 'test'];
+/** The commands init seeds for each shipped profile. */
+const RN_BARE_COMMANDS = { typecheck: 'npx tsc --noEmit', test: 'npx jest', test_related: 'npx jest --findRelatedTests {files}', install: 'npm install {pkg}', install_dev: 'npm install -D {pkg}' };
+const FLUTTER_COMMANDS = {
+  lint: 'flutter analyze',
+  typecheck: { skip: 'covered by lint' },
+  test: 'flutter test',
+  test_related: 'flutter test {files}',
+  format: 'dart format {files}',
+  install: 'flutter pub add {pkg}',
+  install_dev: 'flutter pub add --dev {pkg}',
+};
+const DART_COMMANDS = { lint: 'dart analyze', typecheck: { skip: 'covered by lint' }, test: 'dart test', test_related: 'dart test {files}', format: 'dart format {files}', install: 'dart pub add {pkg}' };
+
+describe('allowRules (BR2; stack-free core BR3)', () => {
+  it('AC1: RN with typecheck/lint/test scripts (npm) → always first, then the RN rules', () => {
+    const rules = allowRules(RN_BARE_COMMANDS, SCRIPTS, 'npm');
+    expect(rules.slice(0, ALWAYS.length)).toEqual(ALWAYS);
+    expect(sortedAfterAlways(rules)).toEqual(
+      ['npx tsc', 'npx jest', 'npm test', 'npm run test', 'npm run typecheck', 'npm run lint'].map((p) => `Bash(${p}:*)`).sort(),
+    );
   });
 
-  it('AC1: RN bare → always + RN rules, no Expo rule', async () => {
-    const stack = detectStack({ dependencies: { 'react-native': '0.81.0' } }, await profiles());
-    expect(allowRules(stack)).toEqual([...ALWAYS, ...RN]);
+  it('AC1: pnpm scripts → `pnpm run <name>`, no `npm test`', () => {
+    expect(sortedAfterAlways(allowRules({}, SCRIPTS, 'pnpm'))).toEqual(['Bash(pnpm run lint:*)', 'Bash(pnpm run test:*)', 'Bash(pnpm run typecheck:*)']);
   });
 
-  it('AC2: Flutter app → always + Flutter rules', async () => {
-    const stack = detectStack(null, await profiles(), parse(FLUTTER_APP_PUBSPEC) as Parameters<typeof detectStack>[2]);
-    expect(stack?.id).toBe('flutter');
-    expect(allowRules(stack)).toEqual([...ALWAYS, ...FLUTTER]);
+  it('AC2: Flutter commands → always + Flutter rules; install never', () => {
+    const rules = allowRules(FLUTTER_COMMANDS, [], 'npm');
+    expect(rules.slice(0, ALWAYS.length)).toEqual(ALWAYS);
+    expect(sortedAfterAlways(rules)).toEqual([...FLUTTER].sort());
   });
 
   // Dart package / Flutter plugin support AC4 (BR3)
-  it('AC4: Dart package → always + dart analyze, dart test, dart format', async () => {
-    const stack = detectStack(null, await profiles(), parse(DART_PUBSPEC) as Parameters<typeof detectStack>[2]);
-    expect(stack?.id).toBe('dart');
-    expect(allowRules(stack)).toEqual([...ALWAYS, ...DART]);
+  it('AC4: Dart commands → always + dart analyze, dart test, dart format', () => {
+    expect(sortedAfterAlways(allowRules(DART_COMMANDS, [], 'npm'))).toEqual([...DART].sort());
   });
 
-  it('AC4: Flutter plugin → always + Flutter rules', async () => {
-    const stack = detectStack(null, await profiles(), parse(FLUTTER_PLUGIN_PUBSPEC) as Parameters<typeof detectStack>[2]);
-    expect(stack).toMatchObject({ id: 'flutter', variant: 'plugin' });
-    expect(allowRules(stack)).toEqual([...ALWAYS, ...FLUTTER]);
+  it('AC2: no commands, no scripts → only the always rules', () => {
+    expect(allowRules({}, [], 'npm')).toEqual(ALWAYS);
   });
 
-  it('AC2: no stack → only the always rules', () => {
-    expect(allowRules(null)).toEqual(ALWAYS);
-  });
-
-  it('AC2: duplicates across always, profile and variant are dropped, first position kept', () => {
-    const profile = StackProfileSchema.parse({
-      id: 'x',
-      detect: { manifest: 'package.json', dependency: 'x' },
-      variants: { v: { detect: { otherwise: true }, allow_commands: ['npx x', 'git status'] } },
-      core_skills: [],
-      library_ecosystem: 'npm',
-      allow_commands: ['git diff', 'npx x'],
-    });
-    const stack: DetectedStack = { id: 'x', variant: 'v', profile };
-    expect(allowRules(stack)).toEqual([...ALWAYS, 'Bash(npx x:*)']);
+  it('AC2: duplicates across always and the commands are dropped, first position kept', () => {
+    expect(allowRules({ lint: 'git diff', test: 'npx x', test_related: 'npx x {files}' }, [], 'npm')).toEqual([...ALWAYS, 'Bash(npx x:*)']);
   });
 });
 
-describe('StackProfileSchema allow_commands', () => {
-  const base = {
-    id: 'x',
-    detect: { manifest: 'package.json', dependency: 'x' },
-    variants: { v: { detect: { otherwise: true } } },
-    core_skills: [],
-    library_ecosystem: 'npm',
-  };
-  it('AC9: allow_commands is optional on the profile and on variants', () => {
-    expect(StackProfileSchema.safeParse(base).success).toBe(true);
-  });
-  it('AC9: rejects allow_commands that is not a list of strings (profile)', () => {
-    expect(StackProfileSchema.safeParse({ ...base, allow_commands: 'npx tsc' }).success).toBe(false);
-    expect(StackProfileSchema.safeParse({ ...base, allow_commands: [1] }).success).toBe(false);
-  });
-  it('AC9: rejects allow_commands that is not a list of strings (variant)', () => {
-    const variants = { v: { detect: { otherwise: true }, allow_commands: 'npx tsc' } };
-    expect(StackProfileSchema.safeParse({ ...base, variants }).success).toBe(false);
-  });
-});
+// Removed for git-required init (stack profiles removed): StackProfileSchema allow_commands — stack profiles are deleted.
 
 describe('planSettings (BR3, BR4)', () => {
   const rules = [...ALWAYS, ...RN];

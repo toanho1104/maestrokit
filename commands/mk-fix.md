@@ -9,7 +9,7 @@ Input: `$ARGUMENTS`. The flow rules in `.claude/rules/mk-rules.md` load when the
 - An unfinished flow in `.maestrokit/specs/*/status.md` → ask once: **continue** it or **start new** (new marks the old one `paused`).
 - New flow: create `<spec>/status.md` first (template below), before the other checks — that loads the rules.
 - Uncommitted changes that are not this flow's → mention them; ask whether to continue.
-- Run `npx maestrokit verify --save-baseline` once (reused when the commit and the tree did not change). Look up the bug's module in the knowledge tree (`mk-knowledge`) and run `npx maestrokit stale <module>`.
+- Run `npx maestrokit verify --save-baseline` once (reused when the commit and the tree did not change). A step it reports `no command` → propose one from the project's manifest, Makefile or CI config (or `{ skip: <reason> }`), ask once in the step-0 message, write it to `.maestrokit/config.yml` `commands:`, then delete `.maestrokit/verify-baseline.json` and run `--save-baseline` again; never ask again for a step that has one. Look up the bug's module in the knowledge tree (`mk-knowledge`) and run `npx maestrokit stale <module>`.
 - Then run the steps without stopping until the gate.
 
 ## Steps
@@ -27,13 +27,14 @@ Input: `$ARGUMENTS`. The flow rules in `.claude/rules/mk-rules.md` load when the
 
 - **Roles:** the main agent plays every role except the tester; gate and report messages start with the role name (`Debugger — cause found`, `Lead — report`).
 - **Gate** (◆, the only one): show the cause, the fix (files, change), the users of changed exports, the manual check steps, open `NEEDS-CONFIRMATION` items, options with a recommendation. Write the answer into `bug.md` at once and mark the gate `done` — never ask it again.
+- **New behavior** (step 1, `mk-debug`): new behavior → recommend `/mk-feat`, switch (this spec is deleted) or keep fixing.
 - **Not a bug or too big:** when the Debugger finds that the request is new behavior, or the fix is bigger than a bug fix (new module, new dependency, > ~5 files), the Debugger says so at the gate and recommends `/mk-feat`; the developer decides.
 - **Untestable bug** (look of the UI, device only, timing): the tester writes no fake test; it writes `NOT-REPRODUCIBLE-BY-TEST: <AC> — <reason>` and returns; the Analyst adds manual check steps to `bug.md`, and the gate and the report show them.
 - **`Next:` line:** after every step, update `Next: <step> — <what> — read: <skill, files>` in `status.md`. When resuming (new session, `/clear`, compaction), read `status.md` first and follow its `Next:` line.
 - **Tester:** start a fresh `mk-tester` for step 2 and for step 5 round 1; it reads `bug.md` and `test-report.md`, writes at most 7 test cases per AC. After a fix, re-run verify and the related tests (`test_related`) of the `F*` items yourself and note the result in `status.md`. Tester model: as in `mk-feat.md` (`testerModel`, `Tester model:` line).
   Message: `Step: 2|5 · Spec: <spec> · Base: <sha> · Task: <one line>`. Pass paths, never summaries; use only its return (status, paths, ≤ 5 lines).
 - **No test setup** → steps 2 and 5 become `skipped`; continue as `/mk-fix-notest`.
-- **Read each step's skill:** for every step you (the main agent) run, read its skill file `.claude/skills/<skill>/SKILL.md` (the Skill column) before the step, in every new session and after a compaction. Step 4 reads the stack's `core_skills` (`.maestrokit/stack.yaml`) when it edits app code.
+- **Read each step's skill:** for every step you (the main agent) run, read its skill file `.maestrokit/steps/<skill>/SKILL.md` (the Skill column) before the step, in every new session and after a compaction. Step 4 reads the core stack skills (installed, not prefixed `mk-`) when it edits app code.
 - **Closed flow:** start the next step as soon as the previous one returns; mark a step `in-progress` before it and `done` / `waiting-gate` after. A developer message mid-flow: stop → mark `paused`; question → answer briefly from the spec files; new request → `## Follow-ups`, handled after the flow.
 - **Verify** = `npx maestrokit verify` (one line per error; failures already in the step-0 baseline show as `N pre-existing (ignored)`).
 

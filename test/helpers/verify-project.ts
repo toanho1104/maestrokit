@@ -42,7 +42,7 @@ export interface VerifyProjectOptions {
   readonly scripts?: Record<string, string>;
   /** lockfile to write (none = npm) */
   readonly lockfile?: string;
-  /** `.maestrokit/stack.yaml` `commands` (the RN profile is copied, commands replaced); omit = no stack.yaml */
+  /** a leftover `.maestrokit/stack.yaml` `commands` (the legacy RN profile is copied, commands replaced); omit = no stack.yaml */
   readonly stackCommands?: Record<string, string>;
   /** raw package.json text (overrides scripts) */
   readonly manifestText?: string;
@@ -90,7 +90,7 @@ export async function setupVerifyProject(options: VerifyProjectOptions = {}): Pr
   await writeFile(path.join(dir, 'step.js'), STEP_JS);
   if (options.lockfile) await writeFile(path.join(dir, options.lockfile), '');
   if (options.stackCommands) {
-    const profile = parse(await readFile(path.join(REPO_ROOT, 'tech', 'frameworks', 'react-native', 'stack.yaml'), 'utf8')) as Record<string, unknown>;
+    const profile = parse(await readFile(path.join(REPO_ROOT, 'fixtures', 'legacy', 'react-native-stack.yaml'), 'utf8')) as Record<string, unknown>;
     profile.commands = options.stackCommands;
     await writeText(path.join(dir, '.maestrokit', 'stack.yaml'), stringify(profile));
   }

@@ -20,7 +20,7 @@ describe('Codex docs (AC8, BR8)', () => {
   it('AC8: README has "## Codex (experimental)" — the init choice, $ commands, the tested Codex version, the limits', async () => {
     const s = section(await read('README.md'), 'Codex (experimental)');
     expect(s).not.toBe('');
-    for (const needle of ['--agent', '$mk-feat', '$mk-learn', '0.173.0-alpha.4.1', 'not independent']) expect(s, needle).toContain(needle);
+    for (const needle of ['--agent', '$mk-feat', '$mk-learn-shallow', '$mk-learn-deep', '0.173.0-alpha.4.1', 'not independent']) expect(s, needle).toContain(needle);
   });
 
   it.skipIf(!PRIVATE)('AC8: docs/overview.md has a table row for Codex', async () => {

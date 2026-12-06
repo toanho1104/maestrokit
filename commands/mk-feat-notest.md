@@ -7,9 +7,9 @@ Input: `$ARGUMENTS`. Run `.claude/commands/mk-feat.md` exactly, with these chang
 
 - **One agent:** `main · Analyst`, `Architect`, `Developer`, `Knowledge keeper`, `Lead` as in `mk-feat.md`.
 - **No mk-tester.** Steps 3 and 5 are `skipped` in `status.md`; nothing replaces them.
-- **No tests at all.** Never write, suggest or propose tests; do not load `mk-test` or `rn-testing` / `flutter-testing`. List no manual check steps — not in `status.md`, not in the report. The developer chose this flow to skip them.
+- **No tests at all.** Never write, suggest or propose tests; do not load `mk-test` or the project's testing skill (`*-testing`). List no manual check steps — not in `status.md`, not in the report. The developer chose this flow to skip them.
 - **`Next:` line and `## Knowledge notes`** in `status.md` work as in `mk-feat.md`.
-- **Step 0** still records the baseline (`npx maestrokit verify --save-baseline`).
+- **Step 0** still records the baseline (`npx maestrokit verify --save-baseline`); a step it reports `no command` → ask once for it, write `.maestrokit/config.yml` `commands:` and record the baseline again (as in `/mk-feat`).
 - **Step 4** ends with the full verify (`npx maestrokit verify`); only failures that are not in the baseline count. A new failure → fix the code; an existing test that now looks wrong → stop and ask (never edit, skip or weaken it).
 
 ## Report
