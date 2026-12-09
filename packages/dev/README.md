@@ -3,6 +3,7 @@
 > A closed, two-agent feature flow for solo developers, running inside your AI coding tool. The agent asks instead of guessing, reads only the code it needs, and puts every file in the right place.
 
 **Status:** beta (`0.x`) — works today with Claude Code on React Native, Flutter and Next.js apps; commands and installed files can still change between releases. What is supported and what you need: the table under [Quick start](#quick-start).
+**New: [maestrokit-vibe](https://www.npmjs.com/package/maestrokit-vibe)** — the same independent tester and knowledge tree for people who build an app by chatting with Claude Code and never read the code: `npx maestrokit-vibe@beta init`.
 
 ## Why maestrokit
 - **An independent tester.** A separate tester agent writes the tests from the acceptance criteria before any code, then checks the result. The agent that writes the code never edits the tests.
