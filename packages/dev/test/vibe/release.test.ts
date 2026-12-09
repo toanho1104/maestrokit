@@ -12,10 +12,10 @@ const PRIVATE_REPO = hasRootFile('docs/dev/release/publish-beta.sh');
 const INTERNAL_ID = /\b[DPQ]\d{2,3}\b/;
 
 describe.skipIf(!HAS_VIBE)('AC1: packages/vibe/package.json is publishable', () => {
-  it('AC1: not private, version still 0.0.0, public access', async () => {
+  it('AC1: not private, released as 0.1.0-beta.0, public access', async () => {
     const pkg = await readPkg(VIBE_ROOT);
     expect(pkg.private).toBeUndefined();
-    expect(pkg.version).toBe('0.0.0');
+    expect(pkg.version).toBe('0.1.0-beta.0');
     expect((pkg.publishConfig as { access?: string } | undefined)?.access).toBe('public');
   });
 
@@ -43,8 +43,8 @@ describe.skipIf(!HAS_VIBE)('AC1: packages/vibe/package.json is publishable', () 
   });
 });
 
-describe.skipIf(!HAS_VIBE || !PRIVATE_REPO)('AC2: the first-beta changeset', () => {
-  const FILE = '.changeset/vibe-first-beta.md';
+describe.skipIf(!HAS_VIBE || !PRIVATE_REPO)('AC2: the first-beta changeset (released: kept under .changeset/pre/)', () => {
+  const FILE = '.changeset/pre/vibe-first-beta.md';
   it('AC2: names only maestrokit-vibe, a minor bump, with a plain summary and no internal ids', () => {
     expect(existsSync(repoPath(FILE))).toBe(true);
     const t = read(repoPath(FILE));
@@ -53,6 +53,15 @@ describe.skipIf(!HAS_VIBE || !PRIVATE_REPO)('AC2: the first-beta changeset', () 
     expect(front.split('\n').filter((l) => l.trim() !== '')).toHaveLength(1);
     expect(t.replace(/^---[\s\S]*?---/, '').trim().length).toBeGreaterThan(40);
     expect(t).not.toMatch(INTERNAL_ID);
+  });
+
+  it('AC2: the vibe CHANGELOG lists 0.1.0-beta.0 with the changeset text', () => {
+    const log = read(vibe('CHANGELOG.md'));
+    expect(log).toMatch(/^## 0\.1\.0-beta\.0$/m);
+    expect(log).toMatch(/### Minor Changes/);
+    const summary = read(repoPath(FILE)).replace(/^---[\s\S]*?---\s*/, '').trim();
+    expect(log).toContain(summary);
+    expect(log).not.toMatch(INTERNAL_ID);
   });
 
   it('AC2: pre mode stays `beta` and no maestrokit changeset was edited into the vibe one', () => {
