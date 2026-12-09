@@ -1,0 +1,63 @@
+{
+  "name": "maestrokit",
+  "version": "0.1.0-beta.2",
+  "description": "Structured multi-agent workflow and per-project knowledge tree for solo developers using AI coding agents",
+  "keywords": [
+    "claude-code",
+    "ai-agents",
+    "workflow",
+    "react-native",
+    "expo",
+    "cli",
+    "flutter",
+    "dart"
+  ],
+  "license": "MIT",
+  "author": "toanho1104",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/toanho1104/maestrokit.git",
+    "directory": "packages/dev"
+  },
+  "bugs": {
+    "url": "https://github.com/toanho1104/maestrokit/issues"
+  },
+  "homepage": "https://github.com/toanho1104/maestrokit#readme",
+  "type": "module",
+  "bin": {
+    "maestrokit": "dist/cli.js"
+  },
+  "exports": {
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "dist/",
+    "commands/",
+    "agents/",
+    "shared/",
+    "rules/",
+    "tech/",
+    "THIRD_PARTY.md"
+  ],
+  "engines": {
+    "node": ">=22.12"
+  },
+  "scripts": {
+    "build": "tsup",
+    "test": "vitest run",
+    "test:cli": "vitest run test/cli",
+    "typecheck": "tsc --noEmit",
+    "lint": "eslint .",
+    "check:skills": "node --import tsx scripts/check-skill-versions.ts",
+    "prepack": "npm run build"
+  },
+  "dependencies": {
+    "@clack/prompts": "^1.9.0",
+    "commander": "^15.1.0",
+    "execa": "^10.2.1",
+    "semver": "^7.8.6",
+    "tinyglobby": "^0.2.17",
+    "yaml": "^2.9.1",
+    "zod": "^4.6.7"
+  }
+}

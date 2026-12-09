@@ -9,6 +9,7 @@ coverage/
 npm-debug.log*
 .DS_Store
 Thumbs.db
+/.maestrokit/
 
 # secrets and local settings
 .env
@@ -24,3 +25,12 @@ Thumbs.db
 # code map cache of the internal knowledge tree (maestrokit map)
 docs/dev/knowledge/map/
 docs/dev/knowledge/code-map/
+
+# shared content copied into packages/vibe at build (packages/vibe/shared-content.json)
+/packages/vibe/rules/mk-ask.md
+/packages/vibe/shared/mk-stack-skill/
+/packages/vibe/shared/mk-design-system/
+/packages/vibe/tech/
+/packages/vibe/THIRD_PARTY.md
+/packages/vibe/LICENSE
+.vitest/

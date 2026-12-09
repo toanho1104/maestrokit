@@ -1,64 +1,27 @@
 {
-  "name": "maestrokit",
-  "version": "0.1.0-beta.2",
-  "description": "Structured multi-agent workflow and per-project knowledge tree for solo developers using AI coding agents",
-  "keywords": [
-    "claude-code",
-    "ai-agents",
-    "workflow",
-    "react-native",
-    "expo",
-    "cli",
-    "flutter",
-    "dart"
-  ],
+  "name": "maestrokit-workspace",
+  "private": true,
+  "description": "Workspace root of the maestrokit packages",
   "license": "MIT",
   "author": "toanho1104",
   "repository": {
     "type": "git",
     "url": "git+https://github.com/toanho1104/maestrokit.git"
   },
-  "bugs": {
-    "url": "https://github.com/toanho1104/maestrokit/issues"
-  },
-  "homepage": "https://github.com/toanho1104/maestrokit#readme",
   "type": "module",
-  "bin": {
-    "maestrokit": "dist/cli.js"
-  },
-  "exports": {
-    "./package.json": "./package.json"
-  },
-  "files": [
-    "dist/",
-    "commands/",
-    "agents/",
-    "shared/",
-    "rules/",
-    "tech/",
-    "THIRD_PARTY.md"
+  "workspaces": [
+    "packages/*"
   ],
   "engines": {
     "node": ">=22.12"
   },
   "scripts": {
-    "build": "tsup",
-    "test": "vitest run",
-    "test:cli": "vitest run test/cli",
-    "typecheck": "tsc --noEmit",
+    "build": "npm run build --workspaces --if-present",
+    "test": "npm run test --workspaces --if-present",
+    "typecheck": "npm run typecheck --workspaces --if-present",
     "lint": "eslint .",
     "format": "prettier --write .",
-    "check:skills": "node --import tsx scripts/check-skill-versions.ts",
-    "prepack": "npm run build"
-  },
-  "dependencies": {
-    "@clack/prompts": "^1.9.0",
-    "commander": "^15.1.0",
-    "execa": "^10.2.1",
-    "semver": "^7.8.6",
-    "tinyglobby": "^0.2.17",
-    "yaml": "^2.9.1",
-    "zod": "^4.6.7"
+    "check:skills": "npm run check:skills --workspaces --if-present"
   },
   "devDependencies": {
     "@changesets/cli": "^3.0.3",

@@ -62,7 +62,7 @@ jobs:
         shell: bash
         run: |
           set +e
-          output="$(node dist/cli.js init 2>&1)"
+          output="$(node packages/dev/dist/cli.js init 2>&1)"
           code=$?
           set -e
           echo "$output"

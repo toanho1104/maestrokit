@@ -1,0 +1,65 @@
+{
+  "name": "maestrokit-vibe",
+  "version": "0.0.0",
+  "description": "Build an app by chatting with Claude Code: a lean flow with an independent tester that writes the tests first, a knowledge tree and a restore point after every part",
+  "keywords": [
+    "claude-code",
+    "ai-coding",
+    "vibe-coding",
+    "tester",
+    "knowledge-tree",
+    "react-native",
+    "expo",
+    "flutter",
+    "nextjs"
+  ],
+  "publishConfig": {
+    "access": "public"
+  },
+  "license": "MIT",
+  "author": "toanho1104",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/toanho1104/maestrokit.git",
+    "directory": "packages/vibe"
+  },
+  "bugs": {
+    "url": "https://github.com/toanho1104/maestrokit/issues"
+  },
+  "homepage": "https://github.com/toanho1104/maestrokit#readme",
+  "type": "module",
+  "bin": {
+    "maestrokit-vibe": "dist/cli.js"
+  },
+  "exports": {
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "dist/",
+    "agents/",
+    "hooks/",
+    "shared/",
+    "rules/",
+    "tech/",
+    "README.md",
+    "LICENSE",
+    "THIRD_PARTY.md"
+  ],
+  "engines": {
+    "node": ">=22.12"
+  },
+  "scripts": {
+    "build": "node scripts/copy-shared.mjs && tsup",
+    "typecheck": "tsc --noEmit",
+    "check:skills": "node --import tsx ../dev/scripts/check-skill-versions.ts"
+  },
+  "dependencies": {
+    "@clack/prompts": "^1.9.0",
+    "commander": "^15.1.0",
+    "execa": "^10.2.1",
+    "semver": "^7.8.6",
+    "tinyglobby": "^0.2.17",
+    "yaml": "^2.9.1",
+    "zod": "^4.6.7"
+  }
+}

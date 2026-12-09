@@ -6,26 +6,26 @@ import tseslint from 'typescript-eslint';
 export default defineConfig(
   // Product content and docs are copied byte for byte into user projects; never lint or reformat them.
   globalIgnores([
-    'dist/',
-    'node_modules/',
-    'coverage/',
+    '**/dist/',
+    '**/node_modules/',
+    '**/coverage/',
     'docs/',
-    'fixtures/',
     '.claude/',
-    'agents/',
-    'commands/',
-    'rules/',
-    'shared/',
-    'tech/',
-    'templates/',
-    'licenses/',
+    'packages/*/fixtures/',
+    'packages/*/agents/',
+    'packages/*/commands/',
+    'packages/*/rules/',
+    'packages/*/shared/',
+    'packages/*/tech/',
+    'packages/*/templates/',
+    'packages/*/licenses/',
   ]),
   js.configs.recommended,
   tseslint.configs.recommendedTypeChecked,
   {
     languageOptions: {
       parserOptions: {
-        projectService: { allowDefaultProject: ['*.config.ts'] },
+        projectService: { allowDefaultProject: ['packages/*/*.config.ts'] },
         tsconfigRootDir: import.meta.dirname,
       },
     },

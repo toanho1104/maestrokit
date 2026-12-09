@@ -1,0 +1,7 @@
+✔ maestrokit <version> installed
+  6 commands · 1 agent · 0 skills · 2 rules
+  10 command rules added to .claude/settings.local.json
+  13 step files in .maestrokit/steps/
+Done. Type `/mk-feat <description>` to start.
+Later: `npx maestrokit detect` suggests stack skills for this project,
+then type `/mk-learn-shallow` to build the knowledge tree.
