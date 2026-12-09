@@ -1,6 +1,6 @@
 {
   "name": "maestrokit",
-  "version": "0.1.0-beta.2",
+  "version": "0.1.0-beta.3",
   "description": "Structured multi-agent workflow and per-project knowledge tree for solo developers using AI coding agents",
   "keywords": [
     "claude-code",

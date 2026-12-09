@@ -1,5 +1,33 @@
 # maestrokit
 
+## 0.1.0-beta.3
+
+### Minor Changes
+
+- eb38426: Rename `/mk-feat-notest` to `/mk-feat-fast` and `/mk-fix-notest` to `/mk-fix-fast` (the Codex, Antigravity and Cursor skills too). Behavior is unchanged: one agent, no new tests, typecheck, lint and existing tests still run. `maestrokit update` removes the old command files if you did not edit them, installs the new ones, and lists an edited old file as "no longer shipped".
+- eb38426: `/mk-learn-shallow` and `/mk-learn-deep` now propose `design-system.md` (tokens, shared components, patterns) for a project that already has screens, built from the code map and the theme / token files; it is written after you approve it at the gate, an existing one is kept, and a project without screens gets none.
+- eb38426: Next.js projects now get a core stack skill, `nextjs-core`. `maestrokit detect` and the learn step offer it when `package.json` depends on `next`, and `maestrokit skills add nextjs-core` installs it. It is short: it sends the agent to the Next.js docs that match the installed version first (the bundled docs on Next.js 16.2 and later), then holds a few rules for the server/client boundary, secrets, Server Actions, caching, errors and screen states.
+- eb38426: `/mk-feat` now designs the UI in the plan when a feature has screens: per screen the layout, the components to reuse, the tokens, what each state shows (loading, empty, error, success), accessibility labels and dark mode. The design follows a project design system, `.maestrokit/knowledge/design-system.md`, proposed from your existing code on the first UI feature and approved with the plan. The tester writes a case per state and reports raw colour, size or spacing values in UI files as findings. No new command, role or approval step.
+
+### Patch Changes
+
+- eb38426: Build a design system in code: send images (a button, a card, a palette) or exact values (hex codes, fonts) and get tokens, base components and a gallery screen, add one component at a time, or tidy a messy app step by step with a mapping from old raw values to tokens. A new step skill, `mk-design-system`, covers it in both editions; the tester checks a test per component variant and state, and that the gallery renders. No new command, role or approval step.
+- eb38426: The flows no longer ask for approval on the read-only commands they run themselves (`git hash-object`, `git rev-parse`, `tail`, `grep`): `init` and `update` add them to the allow rules.
+- eb38426: Install and update with `npx maestrokit@beta init` / `npx maestrokit@beta update`; nothing is added to the project. `verify`, `stale`, `map`, `where` and `check-structure` print a one-line warning when another maestrokit version runs than the one the project was set up with (for example an old global copy).
+- eb38426: `/mk-feat` and `/mk-fix` now start one `mk-tester` per flow and keep sending it the later steps instead of starting a fresh tester each time; if the tester cannot be reached or its context is too large, a fresh one reads `test-report.md` and takes over.
+- eb38426: README: a "check first" table at the top of Quick start: what you need, which agents and stacks are supported, how other stacks work, and what is not supported yet (monorepo workspaces).
+- eb38426: README: which flow to use, and how your own skills and other stacks work with the flows.
+- eb38426: README: a short first part (why maestrokit, quick start in two commands, the flows, what it never does) and the details folded into a Reference part; every `init` / `update` example uses `npx maestrokit@beta`.
+- eb38426: README: suggest a mid-tier model, with the results of a Sonnet vs Opus run on one feature.
+- eb38426: README: Flutter users without Node.js get a pointer to install the LTS from nodejs.org; it is only needed to run the CLI.
+- 1b53aa3: README: points to maestrokit-vibe, the edition for people who build an app by chatting with Claude Code.
+- eb38426: `maestrokit detect`, `skills add --suggested` and the learn step of `init` now say in one line when a main language of the project has no shipped stack skill (`detect --json` gains an `uncovered` list). The flows still work; add your own `-core` / `-testing` skill.
+- eb38426: When a main language of the project has no shipped stack skill, `maestrokit detect`, `skills add --suggested` and the learn step now offer three options: skip, have the agent write a small `<language>-core` and `<language>-testing` skill from the official docs and your code (the recommended default), or add an outside skill. The written skills are marked project-made and `update` never overwrites them.
+- eb38426: `/mk-feat` designs the UI only when the request changes what the user sees or comes with a design (a screenshot, a design file, a link). Logic-only work in an app with screens no longer gets a `## UI` section or a UI design step. The approval gate after the plan now names the design system.
+- eb38426: `update --agent <agents>` changes the installed agents and keeps `.maestrokit/` (knowledge tree, specs, settings); before, switching agents meant `uninstall` and `init`, which deleted them.
+- eb38426: `maestrokit update` now stops when the project was set up with a newer version than the one running (for example an old global copy), and tells you how to run the right version; `--force` goes back on purpose. A file you edited to exactly the new content is no longer listed as kept.
+- eb38426: `update` no longer lists a file you changed, or suggests `--force`, when this version ships nothing new for it (for example the tester's `model:` you set on Antigravity or Cursor).
+
 ## 0.1.0-beta.2
 
 ### Minor Changes
