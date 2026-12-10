@@ -80,7 +80,9 @@ export async function main(edition: Edition, fromUrl: string | URL, argv: readon
     if (multiAgent) {
       initCommand.option(
         '--agent <name>',
-        'claude, codex, antigravity or cursor (the last three experimental), or both = claude,codex; comma-separated for several (default: ask in a terminal, else claude)',
+        edition.agents.includes('antigravity')
+          ? 'claude, codex, antigravity or cursor (the last three experimental), or both = claude,codex; comma-separated for several (default: ask in a terminal, else claude)'
+          : 'claude or codex (codex experimental), or both = claude,codex; comma-separated for several (default: ask in a terminal, else claude)',
       );
     }
     initCommand

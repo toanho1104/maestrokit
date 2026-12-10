@@ -2,7 +2,7 @@
 
 > Build an app by chatting with Claude Code. An independent tester writes the tests first, the work goes one small part at a time, and the AI keeps knowing your app as it grows.
 
-**Status:** beta (`0.x`) — Claude Code only; commands and installed files can still change between releases.
+**Status:** beta (`0.x`) — Claude Code, Codex experimental; commands and installed files can still change between releases.
 
 ## Why maestrokit-vibe
 - **An independent tester.** A separate tester writes the tests before any code, and the developer cannot change them: a hook blocks the edit. The tester then checks the result.
@@ -19,10 +19,10 @@ Check first, so you do not lose time:
 
 | | |
 |---|---|
-| **You need** | Node.js 22.12 or newer ([nodejs.org](https://nodejs.org)), Git, and Claude Code |
-| **Agent** | Claude Code only |
+| **You need** | Node.js 22.12 or newer ([nodejs.org](https://nodejs.org)), Git, and Claude Code or Codex (experimental) |
+| **Agent** | Claude Code · Codex (experimental) |
 | **Stacks with built-in skills** | React Native / Expo · Flutter · Next.js (core skill) |
-| **Not yet** | Other agents · monorepo workspaces |
+| **Not yet** | Other agents (Cursor, Antigravity) · monorepo workspaces |
 
 1. In an empty folder, or in an existing app, run:
    ```
@@ -33,11 +33,20 @@ Check first, so you do not lose time:
 
 To try a mobile app, install Expo Go on your phone.
 
+### Codex (experimental)
+1. Run `npx maestrokit-vibe@beta init --agent codex`.
+2. Open Codex in that folder, open `/hooks` once and trust the two maestrokit hooks.
+3. Say what you want to build, as with Claude Code.
+
+What differs: the assistant rule is in `AGENTS.md`, the developer and tester are custom agents in `.codex/agents/`, and there is no edit guard, so the roles rest on the rules alone.
+
 ## What happens in a part
 1. You describe the change; the assistant writes a short spec with checkable acceptance criteria.
 2. The tester writes failing tests from the spec.
 3. The developer writes the code until the tests pass; the tester checks the result.
 4. The assistant updates the knowledge tree and notes, then reports in plain words and makes one commit.
+
+You can pick a fast run without the tester: the spec is still written and the existing tests still run, but no new tests are added. Some parts always get the full run with tests: the first app, payments or money, login or accounts, stored user data and bug fixes.
 
 ## Quick fixes
 A small tweak to a wording, colour, spacing or layout skips the spec and the tester: one quick fix, the existing tests still run, and the report says so.
@@ -48,8 +57,10 @@ Say "go back" (or undo, revert) in any wording. You pick one of the last parts a
 ## Where things live
 `.maestrokit/` holds the knowledge tree, notes, plan, the step files and the hook script (`.maestrokit/hooks/`); your code stays where it was. `.claude/` holds the agents, the rules and the settings entry that runs the hook.
 
+With Codex, `AGENTS.md` and `.codex/agents/` hold the rules and agents, and `.codex/hooks.json` runs the guard.
+
 ## Requirements
-Node.js 22.12 or newer, Git, Claude Code. Expo Go to try a mobile app on your phone.
+Node.js 22.12 or newer, Git, Claude Code or Codex. Expo Go to try a mobile app on your phone.
 
 ## Built with maestrokit
 maestrokit-vibe shares its engine with [maestrokit](https://github.com/toanho1104/maestrokit), the edition with requirement and plan gates for developers who read the code.

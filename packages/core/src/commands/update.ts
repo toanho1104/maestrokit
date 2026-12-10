@@ -3,6 +3,7 @@ import path from 'node:path';
 import semver from 'semver';
 import { agentAllowLines, recordAgents, type AgentId } from '../agents.js';
 import { AGENTS_MD, removeAgentsBlock, upsertAgentsBlock } from '../agents-md.js';
+import { CODEX_HOOKS_PATH, planCodexHooks, planCodexHooksRemoval, type CodexHooksPlan, type CodexHooksRemoval } from '../codex-hooks.js';
 import { planSettings, planSettingsRemoval, type SettingsPlan, type SettingsRemoval } from '../claude-settings.js';
 import { MaestroError } from '../errors.js';
 import { FileChanges } from '../file-changes.js';
@@ -170,6 +171,17 @@ export async function runUpdate(o: UpdateOptions): Promise<UpdateSummary> {
   // Claude Code dropped: take back the rules init added, as uninstall does
   const settingsRemoval: SettingsRemoval = agents.includes('claude') ? { kind: 'none' } : await planSettingsRemoval(dir, record.settings);
 
+  // Codex hooks: merge ours into `.codex/hooks.json`; Codex dropped → take ours back, as uninstall does
+  const codexHooksPlan: CodexHooksPlan | null = set.codexHooks.length > 0 ? await planCodexHooks(dir, set.codexHooks) : null;
+  const codexHooksRemoval: CodexHooksRemoval = set.codexHooks.length > 0 ? { kind: 'none' } : await planCodexHooksRemoval(dir, record.codexHooks);
+  const previousHooks = record.codexHooks ?? null;
+  const codexHooks: InstallRecord['codexHooks'] =
+    codexHooksPlan === null || codexHooksPlan.kind === 'skip'
+      ? codexHooksPlan === null
+        ? undefined
+        : previousHooks
+      : { path: CODEX_HOOKS_PATH, created: previousHooks?.created ?? (codexHooksPlan.kind === 'write' && codexHooksPlan.before === null) };
+
   // Codex: rewrite the AGENTS.md block, keep the user's text around it
   let agentsMdText: string | null = null; // new text to write, or null when unchanged
   let agentsMd: InstallRecord['agentsMd'] = record.agentsMd;
@@ -190,7 +202,7 @@ export async function runUpdate(o: UpdateOptions): Promise<UpdateSummary> {
     }
     agentsMd = undefined;
   }
-  const excludeEntries = excludeEntriesFor(set.project, set.items, settingsPlan?.path ?? null, agentsMd?.created === true ? [AGENTS_MD] : []);
+  const excludeEntries = excludeEntriesFor(set.project, set.items, settingsPlan?.path ?? null, [...(agentsMd?.created === true ? [AGENTS_MD] : []), ...(codexHooks?.created === true ? [CODEX_HOOKS_PATH] : [])]);
   const sameStack = record.stack === null; // a stack-profile install is rewritten once with `stack: null`
   const sameExclude = JSON.stringify(record.excludeEntries) === JSON.stringify(excludeEntries);
   const nothingToDo =
@@ -205,6 +217,9 @@ export async function runUpdate(o: UpdateOptions): Promise<UpdateSummary> {
     sameAgents &&
     settingsRemoval.kind === 'none' &&
     settingsPlan?.kind !== 'write' &&
+    codexHooksRemoval.kind === 'none' &&
+    codexHooksPlan?.kind !== 'write' &&
+    JSON.stringify(record.codexHooks ?? null) === JSON.stringify(codexHooks ?? null) &&
     JSON.stringify(record.skills ?? []) === JSON.stringify(keptSkills);
   const summary = {
     from: record.packageVersion,
@@ -242,6 +257,7 @@ export async function runUpdate(o: UpdateOptions): Promise<UpdateSummary> {
     excludeEntries,
     ...(settings === undefined ? {} : { settings }),
     agents,
+    ...(codexHooks == null ? {} : { codexHooks }),
     ...(agentsMd === undefined ? {} : { agentsMd }),
     ...(keptSkills.length === 0 ? {} : { skills: keptSkills }),
   };
@@ -264,12 +280,19 @@ export async function runUpdate(o: UpdateOptions): Promise<UpdateSummary> {
     }
     if (settingsRemoval.kind === 'write' && record.settings) await changes.writeText(record.settings.path, settingsRemoval.text);
     if (settingsRemoval.kind === 'delete' && record.settings) await changes.remove(record.settings.path);
-    const gone = [...removed, ...(settingsRemoval.kind === 'delete' && record.settings ? [record.settings.path] : [])];
+    if (codexHooksRemoval.kind === 'write' && record.codexHooks) await changes.writeText(record.codexHooks.path, codexHooksRemoval.text);
+    if (codexHooksRemoval.kind === 'delete' && record.codexHooks) await changes.remove(record.codexHooks.path);
+    const gone = [
+      ...removed,
+      ...(settingsRemoval.kind === 'delete' && record.settings ? [record.settings.path] : []),
+      ...(codexHooksRemoval.kind === 'delete' && record.codexHooks ? [record.codexHooks.path] : []),
+    ];
     const emptied = [...new Set(gone.flatMap(folders))].sort((a, b) => b.length - a.length);
     for (const folder of emptied) {
       if (managed(folder)) await changes.removeDirIfEmpty(folder);
     }
     if (settingsPlan?.kind === 'write') await changes.writeText(settingsPlan.path, settingsPlan.text);
+    if (codexHooksPlan?.kind === 'write') await changes.writeText(codexHooksPlan.path, codexHooksPlan.text);
     if (agentsMdText !== null) await changes.writeText(record.agentsMd?.path ?? AGENTS_MD, agentsMdText);
     if (agentsMdDelete && record.agentsMd) await changes.remove(record.agentsMd.path);
     check();
@@ -306,6 +329,7 @@ export async function runUpdate(o: UpdateOptions): Promise<UpdateSummary> {
   if (kept.length > 0 || conflicts.length > 0) lines.push(`Run ${name} update --force to replace them.`);
   if (keptUnused.length > 0) lines.push(`${plural(keptUnused.length, 'kept file')} no longer shipped: the flows no longer read them; --force removes them.`);
   if (settingsPlan?.kind === 'skip') o.io.stderr.write(`${symbols.warning} ${settingsPlan.warning}\n`);
+  if (codexHooksPlan?.kind === 'skip') o.io.stderr.write(`${symbols.warning} ${codexHooksPlan.warning}\n`);
   if (o.silent !== true) o.io.stdout.write(`${lines.join('\n')}\n`);
   return { ...summary, upToDate: false };
 }

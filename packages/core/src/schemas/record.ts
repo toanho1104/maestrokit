@@ -19,6 +19,8 @@ export const InstallRecordSchema = z.strictObject({
   agents: z.array(z.enum(['claude', 'codex', 'antigravity', 'cursor'])).optional(),
   /** The AGENTS.md that holds the maestrokit block (Codex); `created` when init made the file. */
   agentsMd: z.strictObject({ path: z.string(), created: z.boolean() }).nullable().optional(),
+  /** The `.codex/hooks.json` that holds our guard hooks (flow editions with Codex); `created` when init made the file. */
+  codexHooks: z.strictObject({ path: z.string(), created: z.boolean() }).nullable().optional(),
   /** Stack skills added with `skills add`, sorted; missing = none. */
   skills: z.array(z.string()).optional(),
 });

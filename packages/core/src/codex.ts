@@ -85,3 +85,41 @@ export function codexRulesText(prefixes: readonly string[]): string {
   });
   return ['# Commands the maestrokit flows run without asking. Installed by maestrokit; removed by maestrokit uninstall.', ...rules, ''].join('\n');
 }
+
+/** Codex custom agents of the flow editions: `.codex/agents/<name>.toml`. */
+export const CODEX_AGENTS_DIR = '.codex/agents';
+
+/** A TOML basic string on one line. */
+const tomlString = (s: string): string => JSON.stringify(s);
+
+/** A TOML multi-line basic string: backslashes escaped, any run of three quotes broken up by escaping every quote of it. */
+function tomlMultiline(s: string): string {
+  const body = s.replace(/\\/g, '\\\\').replace(/"{3,}/g, (run) => run.replace(/"/g, '\\"'));
+  return `"""\n${body}${body.endsWith('\n') ? '' : '\n'}"""`;
+}
+
+/** `.codex/agents/<name>.toml` from an agent file: `name`, `description` and `developer_instructions` (the body for Codex paths); no `model`. */
+export function codexAgentToml(name: string, text: string, file: string): string {
+  let split: ReturnType<typeof splitFrontmatter>;
+  try {
+    split = splitFrontmatter(text.replace(/\r\n/g, '\n'));
+  } catch (error) {
+    throw new MaestroError('PACKAGE_CONTENT_INVALID', 'Content file has invalid frontmatter', { paths: [file], cause: error });
+  }
+  const data = (split?.data ?? {}) as Record<string, unknown>;
+  if (typeof data.description !== 'string' || data.description === '') {
+    throw new MaestroError('PACKAGE_CONTENT_INVALID', 'Content file has no "description" text in its frontmatter', { paths: [file] });
+  }
+  const body = rewriteForCodex((split?.body ?? text).replace(/^\n+/, ''));
+  return [`name = ${tomlString(name)}`, `description = ${tomlString(rewriteForCodex(data.description))}`, `developer_instructions = ${tomlMultiline(body)}`, ''].join('\n');
+}
+
+/** Added to the AGENTS.md block of a flow edition: what differs on Codex. */
+export const CODEX_FLOW_NOTE = [
+  '## Codex',
+  '',
+  '- Run rules: read `.maestrokit/steps/mk-rules.md` before a run; they apply until it ends.',
+  '- The developer and the tester are the custom agents `mk-developer` and `mk-tester`: start each by name with a fresh task, continue the same one by message.',
+  '- Hooks: open `/hooks` in Codex once and trust the two maestrokit hooks.',
+  '',
+].join('\n');

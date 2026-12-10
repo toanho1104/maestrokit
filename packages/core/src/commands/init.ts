@@ -6,6 +6,7 @@ import { stringify } from 'yaml';
 import { agentAllowLines, checkAgents, suggestAgent, type AgentId } from '../agents.js';
 import type { Edition } from '../edition.js';
 import { AGENTS_MD, upsertAgentsBlock } from '../agents-md.js';
+import { CODEX_HOOKS_PATH, planCodexHooks, type CodexHooksPlan } from '../codex-hooks.js';
 import { HOOKS_DIR, planSettings, type SettingsPlan } from '../claude-settings.js';
 import { countSourceFiles } from '../code-map.js';
 import { MaestroError } from '../errors.js';
@@ -54,7 +55,7 @@ export interface InitSummary {
 
 /** The "Done" lines of init: what to type to start a flow in each agent. */
 export const doneLine = (edition: Edition, agent: AgentId): string => {
-  if (edition.startCommand === null) return 'Done. Open Claude Code in this folder and say what you want to build.';
+  if (edition.startCommand === null) return `Done. Open ${agent === 'codex' ? 'Codex' : 'Claude Code'} in this folder and say what you want to build.`;
   const typed = `${agent === 'codex' ? '$' : '/'}${edition.startCommand} <description>`;
   const where = agent === 'antigravity' ? ' in Antigravity' : agent === 'cursor' ? ' in Cursor' : '';
   return `Done. Type \`${typed}\`${where} to start.`;
@@ -80,12 +81,13 @@ const AGENT_OPTIONS: readonly { value: AgentId; label: string }[] = [
 
 export async function chooseAgents(io: Io, edition: Edition): Promise<AgentId[]> {
   if (!isInteractive(io)) return ['claude'];
-  const initial = suggestAgent({
+  const suggested = suggestAgent({
     claudeDir: await exists(abs(io.cwd, '.claude')),
     agentsMd: await exists(abs(io.cwd, AGENTS_MD)),
     codexDir: await exists(abs(io.cwd, '.codex')),
     cursorDir: await exists(abs(io.cwd, '.cursor')),
   });
+  const initial: AgentId = edition.agents.includes(suggested) ? suggested : 'claude'; // an edition may not offer the suggested agent
   for (;;) {
     const answer = await multiselect<AgentId>({
       message: `Install ${edition.name} for which coding agents?`,
@@ -157,6 +159,10 @@ export async function runInit(o: InitOptions): Promise<InitSummary> {
   const settingsPlan: SettingsPlan | null = claude ? await planSettings(dir, set.allow, set.hooks) : null;
   if (settingsPlan?.kind === 'skip') warnings.push(settingsPlan.warning);
   const settingsAbs = settingsPlan === null ? '' : abs(dir, settingsPlan.path);
+  const codexHooksPlan: CodexHooksPlan | null = set.codexHooks.length > 0 ? await planCodexHooks(dir, set.codexHooks) : null;
+  if (codexHooksPlan?.kind === 'skip') warnings.push(codexHooksPlan.warning);
+  const codexHooksCreated = codexHooksPlan?.kind === 'write' && codexHooksPlan.before === null;
+  const codexHooksAbs = abs(dir, CODEX_HOOKS_PATH);
 
   // Codex: the always-on rule as a marked block in AGENTS.md (created when missing)
   const agentsMdAbs = abs(dir, AGENTS_MD);
@@ -173,7 +179,7 @@ export async function runInit(o: InitOptions): Promise<InitSummary> {
 
   // no `commands:`: a flow's step 0 or shallow learn fills them
   const configText = stringify(DEFAULT_CONFIG);
-  const excludeEntries = excludeEntriesFor(project, items, settingsPlan?.path ?? null, agentsMdCreated ? [AGENTS_MD] : []);
+  const excludeEntries = excludeEntriesFor(project, items, settingsPlan?.path ?? null, [...(agentsMdCreated ? [AGENTS_MD] : []), ...(codexHooksCreated ? [CODEX_HOOKS_PATH] : [])]);
   const files = set.files.map((f) => ({ path: f.path, sha256: f.sha256 }));
   const record: InstallRecord = {
     recordVersion: 1,
@@ -195,6 +201,7 @@ export async function runInit(o: InitOptions): Promise<InitSummary> {
                 },
         }),
     agents: [...agents],
+    ...(codexHooksPlan === null || codexHooksPlan.kind === 'skip' ? {} : { codexHooks: { path: CODEX_HOOKS_PATH, created: codexHooksCreated } }),
     ...(set.agentsMdBody === null ? {} : { agentsMd: { path: AGENTS_MD, created: agentsMdCreated } }),
   };
   const configRel = `${MAESTROKIT_DIR}/config.yml`;
@@ -215,7 +222,7 @@ export async function runInit(o: InitOptions): Promise<InitSummary> {
       target: item.target,
       write: async (dest) => {
         if (item.kind === 'codex-skill' || item.kind === 'antigravity-skill' || item.kind === 'cursor-skill') return writeSetFiles(item.target, dest, false);
-        if (item.kind === 'codex-file' || item.kind === 'antigravity-agent' || item.kind === 'cursor-agent') return writeSetFiles(item.target, dest, true);
+        if (item.kind === 'codex-file' || item.kind === 'codex-agent' || item.kind === 'antigravity-agent' || item.kind === 'cursor-agent') return writeSetFiles(item.target, dest, true);
         if (item.kind !== 'skill') return copyFile(item.source, dest);
         await cp(item.source, dest, { recursive: true });
         for (const f of set.files) {
@@ -247,6 +254,8 @@ export async function runInit(o: InitOptions): Promise<InitSummary> {
   const git = project.git;
   let settingsTouched = false;
   let agentsMdTouched = false;
+  let codexHooksTouched = false;
+  const codexDirExisted = await exists(abs(dir, '.codex'));
   const claudeDirExisted = await exists(abs(dir, '.claude'));
   const writeExclude = async (): Promise<void> => {
     if (git === null || excludeEntries === null) return;
@@ -281,6 +290,11 @@ export async function runInit(o: InitOptions): Promise<InitSummary> {
         agentsMdTouched = true;
         await writeFile(agentsMdAbs, upsertAgentsBlock(agentsMdBefore ?? '', set.agentsMdBody));
       }
+      if (codexHooksPlan?.kind === 'write') {
+        codexHooksTouched = true;
+        await mkdir(path.dirname(codexHooksAbs), { recursive: true });
+        await writeFile(codexHooksAbs, codexHooksPlan.text);
+      }
       if (settingsPlan?.kind !== 'write') return;
       settingsTouched = true;
       await mkdir(path.dirname(settingsAbs), { recursive: true });
@@ -290,6 +304,12 @@ export async function runInit(o: InitOptions): Promise<InitSummary> {
       if (agentsMdTouched) {
         if (agentsMdBefore === null) await rm(agentsMdAbs, { force: true });
         else await writeFile(agentsMdAbs, agentsMdBefore);
+      }
+      if (codexHooksTouched && codexHooksPlan?.kind === 'write') {
+        if (codexHooksPlan.before === null) {
+          await rm(codexHooksAbs, { force: true });
+          if (!codexDirExisted) await rmdir(path.dirname(codexHooksAbs)).catch(() => undefined); // only when empty
+        } else await writeFile(codexHooksAbs, codexHooksPlan.before);
       }
       if (settingsTouched && settingsPlan?.kind === 'write') {
         if (settingsPlan.before === null) {
@@ -321,7 +341,9 @@ export async function runInit(o: InitOptions): Promise<InitSummary> {
   // a chat edition (no start command) learns by itself and ends with its Done line, after the learn step
   const chat = edition.startCommand === null;
   const claudeCounts = `${plural(counts.commands, 'command')} · ${plural(counts.agents, 'agent')} · ${plural(counts.skills, 'skill')} · ${plural(counts.rules, 'rule')}`;
-  const codexCounts = `Codex: ${plural(countKind(items, 'codex-skill'), 'skill')} · ${plural(countKind(items, 'codex-file'), 'rules file')}`;
+  const codexCounts = edition.flowTools
+    ? `Codex (experimental): ${plural(countKind(items, 'codex-agent'), 'agent')} · ${plural(set.codexHooks.length, 'hook')} · ${plural(countKind(items, 'codex-skill'), 'skill')}`
+    : `Codex: ${plural(countKind(items, 'codex-skill'), 'skill')} · ${plural(countKind(items, 'codex-file'), 'rules file')}`;
   const antigravityLines = antigravity
     ? [`  Antigravity: ${plural(countKind(items, 'antigravity-skill'), 'skill')} · ${plural(countKind(items, 'antigravity-agent'), 'subagent')}`, ...agentAllowLines(['antigravity'], set.prefixes)]
     : [];
@@ -335,6 +357,7 @@ export async function runInit(o: InitOptions): Promise<InitSummary> {
       ...(claude ? [`  ${several ? 'Claude Code: ' : ''}${claudeCounts}`] : []),
       ...(settingsPlan?.kind === 'write' ? [`  ${plural(settingsPlan.added.length, 'command rule')} added to ${settingsPlan.path}`] : []),
       ...(codex ? [`  ${codexCounts}`] : []),
+      ...(set.codexHooks.length > 0 ? [`  In Codex, open /hooks and trust the two ${name} hooks once.`] : []),
       ...antigravityLines,
       ...cursorLines,
       `  ${String(set.stepFiles)} step files in ${STEPS_DIR}/`,

@@ -1,8 +1,8 @@
 import path from 'node:path';
 import type { Catalog } from './catalog.js';
 
-/** Claude Code: command, agent, rule, skill · Codex: codex-skill (a folder under `.agents/skills/`), codex-file · Antigravity: antigravity-skill (a folder), antigravity-agent (a file) · Cursor: cursor-skill, cursor-agent. */
-export type InstallKind = 'command' | 'agent' | 'rule' | 'skill' | 'codex-skill' | 'codex-file' | 'antigravity-skill' | 'antigravity-agent' | 'cursor-skill' | 'cursor-agent';
+/** Claude Code: command, agent, rule, skill · Codex: codex-skill (a folder under `.agents/skills/`), codex-file, codex-agent (a `.codex/agents/*.toml` file, flow editions) · Antigravity: antigravity-skill (a folder), antigravity-agent (a file) · Cursor: cursor-skill, cursor-agent. */
+export type InstallKind = 'command' | 'agent' | 'rule' | 'skill' | 'codex-skill' | 'codex-file' | 'codex-agent' | 'antigravity-skill' | 'antigravity-agent' | 'cursor-skill' | 'cursor-agent';
 
 /** Kinds whose target is a folder. */
 export const isFolderKind = (kind: InstallKind): boolean => kind === 'skill' || kind === 'codex-skill' || kind === 'antigravity-skill' || kind === 'cursor-skill';

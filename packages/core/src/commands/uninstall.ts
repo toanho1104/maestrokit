@@ -2,6 +2,7 @@ import { readFile, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { confirm, isCancel } from '@clack/prompts';
 import { removeAgentsBlock } from '../agents-md.js';
+import { planCodexHooksRemoval } from '../codex-hooks.js';
 import { planSettingsRemoval } from '../claude-settings.js';
 import { MaestroError } from '../errors.js';
 import { FileChanges } from '../file-changes.js';
@@ -79,6 +80,7 @@ export async function runUninstall(o: UninstallOptions): Promise<UninstallSummar
   }
   const settingsPlan = await planSettingsRemoval(dir, record.settings);
   const rulesRemoved = settingsPlan.kind === 'none' ? 0 : (record.settings?.added.length ?? 0);
+  const codexHooksPlan = await planCodexHooksRemoval(dir, record.codexHooks);
   // Codex: take the block out of AGENTS.md; a file init created and left blank goes
   let agentsMdPlan: { readonly kind: 'none' } | { readonly kind: 'write'; readonly text: string } | { readonly kind: 'delete' } = { kind: 'none' };
   const agentsMd = record.agentsMd ?? null;
@@ -105,9 +107,15 @@ export async function runUninstall(o: UninstallOptions): Promise<UninstallSummar
     }
     if (settingsPlan.kind === 'write') await changes.writeText(record.settings?.path ?? '', settingsPlan.text);
     if (settingsPlan.kind === 'delete' && record.settings) await changes.remove(record.settings.path);
+    if (codexHooksPlan.kind === 'write' && record.codexHooks) await changes.writeText(record.codexHooks.path, codexHooksPlan.text);
+    if (codexHooksPlan.kind === 'delete' && record.codexHooks) await changes.remove(record.codexHooks.path);
     if (agentsMd !== null && agentsMdPlan.kind === 'write') await changes.writeText(agentsMd.path, agentsMdPlan.text);
     if (agentsMd !== null && agentsMdPlan.kind === 'delete') await changes.remove(agentsMd.path);
-    const touched = [...present, ...(settingsPlan.kind === 'delete' && record.settings ? [record.settings.path] : [])];
+    const touched = [
+      ...present,
+      ...(settingsPlan.kind === 'delete' && record.settings ? [record.settings.path] : []),
+      ...(codexHooksPlan.kind === 'delete' && record.codexHooks ? [record.codexHooks.path] : []),
+    ];
     const emptied = [...new Set(touched.flatMap(folders))].sort((a, b) => b.length - a.length);
     for (const folder of emptied) {
       if (inAgentDir(folder)) await changes.removeDirIfEmpty(folder);

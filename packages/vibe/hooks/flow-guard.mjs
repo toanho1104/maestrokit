@@ -2,13 +2,25 @@
 // maestrokit-vibe flow guard: keeps a run closed. No dependencies, no shell, never breaks the session.
 //   node flow-guard.mjs stop    (Stop hook: no end of turn while a step is in-progress)
 //   node flow-guard.mjs prompt  (UserPromptSubmit hook: how to treat a message sent mid-run)
-//   node flow-guard.mjs edit    (PreToolUse hook: who may edit what)
+//   node flow-guard.mjs edit    (PreToolUse hook: who may edit what; Claude Code only)
 // Reads .maestrokit/specs/*/status.md (step table `| Step | Who | State |`).
 
 import { readFileSync, readdirSync } from 'node:fs';
-import { join, posix } from 'node:path';
+import { basename, dirname, join, posix } from 'node:path';
+import { fileURLToPath } from 'node:url';
 
 const SPECS = ['.maestrokit', 'specs'];
+
+/** The project root from the installed script's own place (`<root>/.maestrokit/hooks/`), or '' when run from elsewhere. */
+function scriptRoot() {
+  try {
+    const hooks = dirname(fileURLToPath(import.meta.url));
+    const mk = dirname(hooks);
+    return basename(hooks) === 'hooks' && basename(mk) === '.maestrokit' ? dirname(mk) : '';
+  } catch {
+    return '';
+  }
+}
 
 function readInput() {
   try {
@@ -95,7 +107,7 @@ const out = (obj) => process.stdout.write(JSON.stringify(obj));
 function run() {
   const mode = process.argv[2];
   const input = readInput();
-  const root = process.env.CLAUDE_PROJECT_DIR || (typeof input.cwd === 'string' ? input.cwd : '') || process.cwd();
+  const root = process.env.CLAUDE_PROJECT_DIR || scriptRoot() || (typeof input.cwd === 'string' ? input.cwd : '') || process.cwd();
 
   if (mode === 'edit') {
     const reason = editDenial(input, root);

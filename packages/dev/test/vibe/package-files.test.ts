@@ -28,12 +28,12 @@ describe.skipIf(!HAS_VIBE)('AC3: packages/vibe layout', () => {
     }
   });
 
-  it('AC3: edition.ts names the vibe edition: Claude Code only, no start or learn command', () => {
+  it('AC3: edition.ts names the vibe edition: Claude Code and Codex, no start or learn command', () => {
     const src = readFileSync(at('src/edition.ts'), 'utf8');
     expect(src).toMatch(/name:\s*'maestrokit-vibe'/);
     expect(src).toMatch(/startCommand:\s*null/);
     expect(src).toMatch(/learnCommand:\s*null/);
-    expect(src).toMatch(/agents:\s*\[\s*'claude'\s*\]/);
+    expect(src).toMatch(/agents:\s*\[\s*'claude'\s*,\s*'codex'\s*\]/);
   });
 
   it('AC3: README.md exists and no longer says it is not released yet (its content is checked in release.test.ts)', () => {

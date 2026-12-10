@@ -4,8 +4,9 @@ import path from 'node:path';
 import { loadCatalog } from './catalog.js';
 import type { AgentId } from './agents.js';
 import { allowPrefixes, allowRules, flowGuardHooks, HOOKS_DIR, type HookSpec } from './claude-settings.js';
+import { codexGuardHooks, type CodexHookSpec } from './codex-hooks.js';
 import { readConfig } from './config.js';
-import { CODEX_RULES_PATH, CODEX_SKILLS_DIR, codexRulesText, codexSkillFromSource, codexStepText, OPENAI_YAML, OPENAI_YAML_PATH, STEPS_DIR, stripCodexNotes, type CodexSourceKind } from './codex.js';
+import { CODEX_AGENTS_DIR, CODEX_FLOW_NOTE, CODEX_RULES_PATH, CODEX_SKILLS_DIR, codexAgentToml, codexRulesText, codexSkillFromSource, codexStepText, OPENAI_YAML, OPENAI_YAML_PATH, STEPS_DIR, stripCodexNotes, type CodexSourceKind } from './codex.js';
 
 export { STEPS_DIR };
 import { ANTIGRAVITY_AGENTS_DIR, ANTIGRAVITY_SKILLS_DIR, antigravityAgentText, antigravitySkillFromSource, antigravityStepText } from './antigravity.js';
@@ -59,6 +60,8 @@ export interface SetFile {
 
 /** The rule installed as the AGENTS.md block for Codex (always on) instead of a skill. */
 const AGENTS_MD_RULE = 'mk-ask';
+/** Flow editions: the assistant rule goes into the AGENTS.md block too. */
+const ASSISTANT_RULE = 'mk-assistant';
 
 /** What `init` would install in `dir` now. */
 export interface InstallSet {
@@ -77,6 +80,8 @@ export interface InstallSet {
   readonly agents: readonly AgentId[];
   /** Hook entries for `.claude/settings.local.json` (the guard script's), empty without `flowTools` or Claude Code. */
   readonly hooks: HookSpec[];
+  /** Hook entries for `.codex/hooks.json` (the guard script's), empty without `flowTools` or Codex. */
+  readonly codexHooks: CodexHookSpec[];
   /** Body of the AGENTS.md block (Codex, Antigravity, Cursor), or null without them. */
   readonly agentsMdBody: string | null;
 }
@@ -194,14 +199,17 @@ export async function computeInstallSet(
       }
     }
   }
-  // hook scripts (`hooks/*.mjs` → `.maestrokit/hooks/`, run by Claude Code's hooks): flow editions with Claude Code only
+  // hook scripts (`hooks/*.mjs` → `.maestrokit/hooks/`, run by Claude Code's or Codex's hooks): flow editions
   const hooks: HookSpec[] = [];
-  if (flowTools && agents.includes('claude')) {
+  const codexHooks: CodexHookSpec[] = [];
+  if (flowTools && (agents.includes('claude') || agents.includes('codex'))) {
     for (const rel of (await glob(['hooks/*.mjs'], { cwd: contentRoot, onlyFiles: true })).sort()) {
       const source = abs(contentRoot, rel);
       const target = `${HOOKS_DIR}/${path.posix.basename(rel)}`;
       files.push({ path: target, source, sha256: await sha256File(source) });
-      if (path.posix.basename(rel) === 'flow-guard.mjs') hooks.push(...flowGuardHooks(target));
+      if (path.posix.basename(rel) !== 'flow-guard.mjs') continue;
+      if (agents.includes('claude')) hooks.push(...flowGuardHooks(target));
+      if (agents.includes('codex')) codexHooks.push(...codexGuardHooks(target));
     }
   }
   let agentsMdBody: string | null = null;
@@ -225,11 +233,29 @@ export async function computeInstallSet(
       const raw = (await readFile(ask.source, 'utf8')).replace(/\r\n/g, '\n');
       agentsMdBody = splitFrontmatter(raw)?.body.replace(/^\n+/, '') ?? raw; // frontmatter is for Claude Code only
     }
+    if (flowTools && agents.includes('codex')) {
+      const assistant = claudeItems.find((i) => i.kind === 'rule' && baseName(i.target) === ASSISTANT_RULE);
+      const rule = async (i: InstallItem): Promise<string> => {
+        const raw = (await readFile(i.source, 'utf8')).replace(/\r\n/g, '\n');
+        return (splitFrontmatter(raw)?.body ?? raw).replace(/^\n+/, '').replace(/\n+$/, '\n');
+      };
+      agentsMdBody = [...(assistant === undefined ? [] : [await rule(assistant)]), ...(ask === undefined ? [] : [await rule(ask)]), CODEX_FLOW_NOTE].join('\n');
+    }
   }
   if (agents.includes('codex')) {
     for (const { item, from } of codexItems(claudeItems)) {
       items.push(item);
       files.push(...(await codexSkillFiles(contentRoot, item, from)));
+    }
+    if (flowTools) {
+      // flow editions: the developer and the tester are custom agents (TOML), not step files
+      for (const i of claudeItems) {
+        if (i.kind !== 'agent') continue;
+        const agent = baseName(i.target);
+        const target = `${CODEX_AGENTS_DIR}/${agent}.toml`;
+        items.push({ source: i.source, target, kind: 'codex-agent' });
+        files.push(textFile(target, codexAgentToml(agent, await readFile(i.source, 'utf8'), posix(contentRoot, i.source))));
+      }
     }
     items.push({ source: '', target: CODEX_RULES_PATH, kind: 'codex-file' });
     files.push(textFile(CODEX_RULES_PATH, codexRulesText(prefixes)));
@@ -254,7 +280,8 @@ export async function computeInstallSet(
   if (agents.includes('codex')) {
     // Codex: the flow rules and the tester as step files, rewritten, without frontmatter
     for (const i of claudeItems) {
-      if ((i.kind === 'rule' && baseName(i.target) !== AGENTS_MD_RULE) || i.kind === 'agent') {
+      const inAgentsMd = baseName(i.target) === AGENTS_MD_RULE || (flowTools && baseName(i.target) === ASSISTANT_RULE);
+      if ((i.kind === 'rule' && !inAgentsMd) || (i.kind === 'agent' && !flowTools)) {
         const rel = `${STEPS_DIR}/${baseName(i.target)}.md`;
         files.push(textFile(rel, codexStepText(await readFile(i.source, 'utf8'), posix(contentRoot, i.source))));
       }
@@ -271,7 +298,7 @@ export async function computeInstallSet(
   const stepFiles = files.filter((f) => f.path.startsWith(`${STEPS_DIR}/`)).length;
   files.sort(byPath);
 
-  return { project, items, files, stepFiles, commands: cmds, allow: allowRules(cmds, scripts, manager, name), prefixes, agents: [...agents], hooks, agentsMdBody };
+  return { project, items, files, stepFiles, commands: cmds, allow: allowRules(cmds, scripts, manager, name), prefixes, agents: [...agents], hooks, codexHooks, agentsMdBody };
 }
 
 /** Counts of the summary line per kind. */
