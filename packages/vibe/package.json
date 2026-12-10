@@ -1,6 +1,6 @@
 {
   "name": "maestrokit-vibe",
-  "version": "0.1.0-beta.0",
+  "version": "0.1.0-beta.1",
   "description": "Build an app by chatting with Claude Code: a lean flow with an independent tester that writes the tests first, a knowledge tree and a restore point after every part",
   "keywords": [
     "claude-code",

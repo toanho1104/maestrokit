@@ -1,3 +1,4 @@
+import { existsSync } from 'node:fs';
 import { readFile } from 'node:fs/promises';
 import path from 'node:path';
 import { execa } from 'execa';
@@ -135,7 +136,9 @@ describe.skipIf(!HAS_VIBE)('mk-assist: phase list and fast run (vibe)', () => {
   });
 
   it('AC9: a changeset for maestrokit-vibe, minor, plain text without internal IDs', async () => {
-    const t = await read(repoPath('.changeset/vibe-fast-run.md'));
+    // Released: the changeset moves from .changeset/ to .changeset/pre/.
+    const pending = repoPath('.changeset/vibe-fast-run.md');
+    const t = await read(existsSync(pending) ? pending : repoPath('.changeset/pre/vibe-fast-run.md'));
     const fm = /^---\n([\s\S]*?)\n---\n([\s\S]*)$/.exec(t);
     expect(fm, 'front matter and body').not.toBeNull();
     expect(fm?.[1]).toMatch(/^"maestrokit-vibe":\s*minor\s*$/m);

@@ -77,8 +77,9 @@ describe.skipIf(!HAS_VIBE)('AC8: the vibe README', () => {
 });
 
 describe('AC9: the changeset', () => {
-  const file = repoPath('.changeset/vibe-codex.md');
-  it.skipIf(!existsSync(repoPath('.changeset')))('AC9: .changeset/vibe-codex.md is a minor bump of maestrokit-vibe, in plain words, no internal IDs', () => {
+  // Released: the changeset moves from .changeset/ to .changeset/pre/.
+  const file = [repoPath('.changeset/vibe-codex.md'), repoPath('.changeset/pre/vibe-codex.md')].find((f) => existsSync(f)) ?? repoPath('.changeset/vibe-codex.md');
+  it.skipIf(!existsSync(repoPath('.changeset')))('AC9: the vibe-codex changeset (.changeset/ or .changeset/pre/) is a minor bump of maestrokit-vibe, in plain words, no internal IDs', () => {
     expect(existsSync(file)).toBe(true);
     const t = readFileSync(file, 'utf8').replace(/\r\n/g, '\n');
     const fm = /^---\n([\s\S]*?)\n---\n([\s\S]*)$/.exec(t);

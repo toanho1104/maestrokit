@@ -1,5 +1,12 @@
 # maestrokit-vibe
 
+## 0.1.0-beta.1
+
+### Minor Changes
+
+- 3c13d66: Install for Codex as an experimental option: npx maestrokit-vibe init --agent codex writes the assistant rule into AGENTS.md, the developer and tester as Codex agents and the flow guard hooks. Open /hooks in Codex once to trust them. Codex has no edit guard, so the roles rest on the rules.
+- 5661db8: Pick a fast run without the tester when you give the go, and follow a steady progress list that names who is working. Parts that touch the first app, payments, login, stored data or bug fixes always get the full run with tests.
+
 ## 0.1.0-beta.0
 
 ### Minor Changes
