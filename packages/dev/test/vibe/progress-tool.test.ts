@@ -47,9 +47,9 @@ describe.skipIf(!HAS_VIBE)('mk-assist: progress list uses the live task tool (vi
     expect(s).toMatch(/fast run[^.\n]*no tester|no tester[^.\n]*phase/i);
   });
 
-  it('AC3: at most 80 lines and version at least 1.5.2', async () => {
+  it('AC3: at most 85 lines and version at least 1.5.2', async () => {
     const t = await read(ASSIST);
-    expect(t.replace(/\n$/, '').split('\n').length).toBeLessThanOrEqual(80);
+    expect(t.replace(/\n$/, '').split('\n').length).toBeLessThanOrEqual(85);
     expect(atLeast(/^version:\s*(\S+)/m.exec(frontmatter(t))?.[1] ?? '0.0.0', '1.5.2')).toBe(true);
   });
 

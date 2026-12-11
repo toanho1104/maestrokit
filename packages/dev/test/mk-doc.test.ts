@@ -210,11 +210,11 @@ describe.skipIf(!HAS_VIBE)('AC6: vibe edition', () => {
     expect(await read(abs(s.projectDir, '.maestrokit/steps/mk-doc/SKILL.md'))).toBe(await read(path.join(VIBE_ROOT, 'shared', 'mk-doc', 'SKILL.md')));
   });
 
-  it('AC6: mk-assist follows mk-doc when the user asks for project documentation, and stays at most 80 lines', async () => {
+  it('AC6: mk-assist follows mk-doc when the user asks for project documentation, and stays at most 85 lines', async () => {
     const t = await read(path.join(VIBE_ROOT, 'shared', 'mk-assist', 'SKILL.md'));
     expect(t).toContain('.maestrokit/steps/mk-doc/SKILL.md');
     expect(t).toMatch(/documentation|document the (project|app)|explain the (whole )?(project|app)/i);
-    expect(t.replace(/\n$/, '').split('\n').length).toBeLessThanOrEqual(80);
+    expect(t.replace(/\n$/, '').split('\n').length).toBeLessThanOrEqual(85);
   });
 });
 

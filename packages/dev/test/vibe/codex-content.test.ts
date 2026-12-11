@@ -19,12 +19,12 @@ const TEST = 'agents/tester/skills/mk-test/SKILL.md';
 const AGENTS = ['agents/developer/mk-developer.md', 'agents/tester/mk-tester.md'];
 
 describe.skipIf(!HAS_VIBE)('AC7: vibe content is agent-neutral', () => {
-  it('AC7: mk-assist names the agents mk-tester / mk-developer and no .claude/agents path; at most 80 lines', () => {
+  it('AC7: mk-assist names the agents mk-tester / mk-developer and no .claude/agents path; at most 85 lines', () => {
     const t = text(ASSIST);
     expect(t).toContain('mk-tester');
     expect(t).toContain('mk-developer');
     expect(t).not.toContain('.claude/');
-    expect(lines(ASSIST)).toBeLessThanOrEqual(80);
+    expect(lines(ASSIST)).toBeLessThanOrEqual(85);
   });
 
   it('AC7: the developer and tester agent files name stack skills as "the project\'s stack skills", with no .claude/skills path', () => {

@@ -82,9 +82,9 @@ describe.skipIf(!HAS_VIBE)('mk-new-app web app and part time (vibe)', () => {
     expect(s).toMatch(/(fast path|quick fix|small UI)[^.\n]*(no|not|without|skip)[^.\n]*(time|status\.md)|(no|not|without)[^.\n]*status\.md[^.\n]*(time|fast path|quick fix)|(no|not)[^.\n]*time[^.\n]*(fast path|quick fix|small UI)/i);
   });
 
-  it('AC6: mk-assist at most 80 lines, version at least 1.6.0; mk-new-app version at least 1.3.0 and description names the web app', async () => {
+  it('AC6: mk-assist at most 85 lines, version at least 1.6.0; mk-new-app version at least 1.3.0 and description names the web app', async () => {
     const a = await read(ASSIST);
-    expect(a.replace(/\n$/, '').split('\n').length).toBeLessThanOrEqual(80);
+    expect(a.replace(/\n$/, '').split('\n').length).toBeLessThanOrEqual(85);
     expect(atLeast(version(a), '1.6.0'), version(a)).toBe(true);
     const n = await read(NEWAPP);
     expect(atLeast(version(n), '1.3.0'), version(n)).toBe(true);

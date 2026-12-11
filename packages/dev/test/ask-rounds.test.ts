@@ -21,10 +21,11 @@ const atLeast = (v: string, min: string): boolean => {
 const ready = (t: string): string => t.split(/^(?=## )/m).find((p) => /^## Ready test/.test(p)) ?? '';
 
 describe.skipIf(!HAS_VIBE)('AC1: mk-assist asks in rounds until the ready test passes (vibe)', () => {
-  it('AC1: at most 3 questions per round, each with options and a recommendation', async () => {
+  it('AC1: at most 5 questions per round, each with options and a recommendation', async () => {
     const s = ready(await read(ASSIST));
     expect(s, 'a "## Ready test" section').not.toBe('');
-    expect(s).toMatch(/≤ ?3|at most 3|up to 3|3 questions/i);
+    expect(s).toMatch(/≤ ?5 questions|at most 5 questions|up to 5 questions|5 questions per round/i);
+    expect(s).not.toMatch(/≤ ?3 questions|at most 3 questions|up to 3 questions/i);
     expect(s).toMatch(/round/i);
     expect(s).toMatch(/options?/i);
     expect(s).toMatch(/recommend/i);
@@ -37,20 +38,23 @@ describe.skipIf(!HAS_VIBE)('AC1: mk-assist asks in rounds until the ready test p
     expect(s).toMatch(/how many[^.\n]*(remain|left|point)|(points?|questions?)[^.\n]*(remain|left)/i);
   });
 
-  it('AC1: at most 5 rounds (15 questions)', async () => {
-    const s = ready(await read(ASSIST));
-    expect(s).toMatch(/≤ ?5 rounds|at most 5 rounds|up to 5 rounds|5 rounds|five rounds/i);
+  it('AC1: 3 rounds is the normal size; the old 5 rounds / 15 questions cap is gone', async () => {
+    const t = await read(ASSIST);
+    expect(ready(t)).toMatch(/\b(3|three) rounds/i);
+    expect(t).not.toMatch(/5 rounds|five rounds|15 questions/i);
   });
 
   it('AC1: no spec or plan is written while the test fails and rounds remain', async () => {
     const s = ready(await read(ASSIST));
-    expect(s).toMatch(/(no|never|not)[^.\n]*(spec|plan)[^.\n]*(while|until|as long as)|(while|until)[^.\n]*(fails?|unclear|still)[^.\n]*(no|never|not)[^.\n]*(spec|plan)/i);
+    expect(s).toMatch(/(no|never|not)[^.\n]*(spec|plan)[^.\n]*(while|until|as long as)|(spec|plan)[^.\n]*only after|(while|until)[^.\n]*(fails?|unclear|still)[^.\n]*(no|never|not)[^.\n]*(spec|plan)/i);
   });
 
-  it('AC1: after the last round the recommendation is taken, marked (assumed) and named in the summary', async () => {
-    const s = ready(await read(ASSIST));
-    expect(s).toMatch(/(after|last)[^.\n]*round[^.\n]*(assumed)|(assumed)[^.\n]*(after|last)[^.\n]*round/i);
-    expect(s).toMatch(/summary/i);
+  it('AC2: still unclear after 3 rounds -> keep asking in rounds of at most 5; no silent recommendation', async () => {
+    const t = await read(ASSIST);
+    const s = ready(t);
+    expect(s).toMatch(/(after|past|beyond)[^.\n]*(3|three) rounds[^.\n]*(keep|continue|still)[^.\n]*ask|(keep|continue)[^.\n]*ask[^.\n]*(until|ready test)/i);
+    expect(s).toMatch(/never[^.\n]*(take|use|pick)[^.\n]*recommend|(take|use|pick)[^.\n]*recommend[^.\n]*never|not[^.\n]*silently/i);
+    expect(t).not.toMatch(/After the last round take the recommendation/i);
   });
 
   it('AC1: a request too big for one part is split into small slices first; never ask what the tree or code answers', async () => {
@@ -80,10 +84,10 @@ describe('AC2: dev mk-clarify and mk-debug keep the limits and add the no-plan-w
 });
 
 describe('AC3: size, versions, check:skills', () => {
-  it.skipIf(!HAS_VIBE)('AC3: mk-assist at most 80 lines, version at least 1.7.0', async () => {
+  it.skipIf(!HAS_VIBE)('AC9: mk-assist at most 85 lines, version bumped above 1.7.1', async () => {
     const t = await read(ASSIST);
-    expect(t.replace(/\n$/, '').split('\n').length).toBeLessThanOrEqual(80);
-    expect(atLeast(version(t), '1.7.0'), version(t)).toBe(true);
+    expect(t.replace(/\n$/, '').split('\n').length).toBeLessThanOrEqual(85);
+    expect(atLeast(version(t), '1.7.2'), version(t)).toBe(true);
   });
 
   it('AC3: the dev skills are bumped (mk-clarify above 1.4.0, mk-debug above 1.3.1)', async () => {
