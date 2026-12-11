@@ -84,13 +84,12 @@ describe.skipIf(!HAS_VIBE)('mk-notes plan table: unclear points on a draft row',
 });
 
 describe.skipIf(!HAS_VIBE)('size, versions, changeset', () => {
-  it('AC9: mk-assist stays within 85 lines and grows by at most 700 bytes over dev; versions bumped; mk-notes bumped', async () => {
+  it('AC9: mk-assist stays within 85 lines and is at most 9543 bytes; versions bumped; mk-notes bumped', async () => {
     const t = await read(ASSIST);
     expect(t.replace(/\n$/, '').split('\n').length).toBeLessThanOrEqual(85);
-    const base = await execa('git', ['show', 'dev:packages/vibe/shared/mk-assist/SKILL.md'], { cwd: repoPath('.'), reject: false, stripFinalNewline: false });
-    expect(base.exitCode, String(base.stderr).slice(-200)).toBe(0);
-    const grow = Buffer.byteLength(t, 'utf8') - Buffer.byteLength(String(base.stdout).replace(/\r\n/g, '\n'), 'utf8');
-    expect(grow, `grew by ${grow} bytes`).toBeLessThanOrEqual(700);
+    // 8843 bytes before this change + 700; a fixed cap, so no git history is needed (a clone may hold one branch only).
+    const size = Buffer.byteLength(t, 'utf8');
+    expect(size, `${size} bytes`).toBeLessThanOrEqual(9543);
     expect(atLeast(version(t), '1.7.2'), version(t)).toBe(true);
     // mk-notes is changed for AC8, so its version moves above 1.0.0.
     expect(atLeast(version(await read(NOTES)), '1.0.1'), version(await read(NOTES))).toBe(true);
