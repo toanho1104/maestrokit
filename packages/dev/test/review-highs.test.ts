@@ -250,7 +250,7 @@ describe('AC8: the changeset', () => {
     const diff = await execa('git', ['diff', '--name-only', '--diff-filter=A', BASE, '--', '.changeset'], { cwd: root, reject: false });
     const others = await execa('git', ['ls-files', '--others', '--exclude-standard', '--', '.changeset'], { cwd: root, reject: false });
     if (diff.exitCode !== 0 || others.exitCode !== 0) return null;
-    return [...String(diff.stdout).split('\n'), ...String(others.stdout).split('\n')].filter((f) => /\.md$/.test(f) && !/README\.md$/.test(f) && !f.includes('/pre/'));
+    return [...String(diff.stdout).split('\n'), ...String(others.stdout).split('\n')].filter((f) => /\.md$/.test(f) && !/README\.md$/.test(f));
   }
 
   it('AC8: exactly one new changeset: maestrokit patch + maestrokit-vibe patch, plain text, no internal IDs', async () => {

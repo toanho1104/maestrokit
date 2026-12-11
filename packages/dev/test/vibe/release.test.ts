@@ -12,10 +12,10 @@ const PRIVATE_REPO = hasRootFile('docs/dev/release/publish-beta.sh');
 const INTERNAL_ID = /\b[DPQ]\d{2,3}\b/;
 
 describe.skipIf(!HAS_VIBE)('AC1: packages/vibe/package.json is publishable', () => {
-  it('AC1: not private, released as 0.1.0-beta.4, public access', async () => {
+  it('AC1: not private, released as 0.1.0-beta.5, public access', async () => {
     const pkg = await readPkg(VIBE_ROOT);
     expect(pkg.private).toBeUndefined();
-    expect(pkg.version).toBe('0.1.0-beta.4');
+    expect(pkg.version).toBe('0.1.0-beta.5');
     expect((pkg.publishConfig as { access?: string } | undefined)?.access).toBe('public');
   });
 
