@@ -85,6 +85,11 @@ export async function countSourceFiles(cwd: string): Promise<number> {
   return (await sourceFiles(cwd, await loadReader(cwd))).length;
 }
 
+/** Project-relative POSIX paths of the app source files the map indexes: the map's source files without the test files. */
+export async function indexedAppFiles(cwd: string): Promise<Set<string>> {
+  return new Set((await sourceFiles(cwd, await loadReader(cwd))).filter((f) => !isTestFile(f)));
+}
+
 const TEST_DIRS = new Set(['test', 'tests', '__tests__', 'integration_test', 'test_driver', 'e2e']);
 const TEST_NAME = /\.(?:test|spec)\.[^/]+$|_test\.dart$/;
 

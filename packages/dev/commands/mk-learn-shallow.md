@@ -1,5 +1,6 @@
 ---
 description: Map a project that already has code, cheaply — the knowledge index (one row per module, linked to the generated code map), the structure map, a design-system draft when the project has screens, and the project's commands (lint, test, typecheck…). No module notes; /mk-learn-deep adds them. Optional.
+disable-model-invocation: true
 argument-hint: [modules…]
 ---
 

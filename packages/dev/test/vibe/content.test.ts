@@ -40,9 +40,9 @@ describe.skipIf(!HAS_VIBE)('AC1: vibe holds its own content', () => {
     }
   });
 
-  it('AC1: shared-content.json copies only mk-ask.md, mk-design-system, mk-stack-skill, tech, THIRD_PARTY.md and LICENSE', () => {
+  it('AC1: shared-content.json copies only mk-ask.md, mk-design-system, mk-doc, mk-stack-skill, tech, THIRD_PARTY.md and LICENSE', () => {
     const list = JSON.parse(text('shared-content.json')) as string[];
-    expect(list.map((p) => p.replace(/\/+$/, '')).sort()).toEqual(['LICENSE', 'THIRD_PARTY.md', 'rules/mk-ask.md', 'shared/mk-design-system', 'shared/mk-stack-skill', 'tech']);
+    expect(list.map((p) => p.replace(/\/+$/, '')).sort()).toEqual(['LICENSE', 'THIRD_PARTY.md', 'rules/mk-ask.md', 'shared/mk-design-system', 'shared/mk-doc', 'shared/mk-stack-skill', 'tech']);
   });
 
   it('AC1: the content is not a copy of packages/dev (own tester, developer step skill and knowledge skill)', () => {

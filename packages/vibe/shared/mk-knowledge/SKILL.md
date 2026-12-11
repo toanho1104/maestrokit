@@ -3,7 +3,7 @@ name: mk-knowledge
 description: The knowledge tree in .maestrokit/knowledge/ — how to look things up in it, and how the assistant keeps it true for the modules a run touched (index, structure, module notes with sources and shas).
 kind: role
 tier: 1
-version: 1.0.0
+version: 1.1.0
 ---
 
 # mk-knowledge
@@ -28,6 +28,7 @@ Purpose: <one line>
 ## Sources
 written_at_commit: <sha or "no git">
 | File | sha |   ← git blob sha (`git hash-object <file>`, first 12 hex)
+| `src/cart/total.ts` | 3f2a9c1b7d40 |
 ```
 
 ## Shared
@@ -38,9 +39,12 @@ Start with `npx maestrokit-vibe stale <modules the task touches>` (0 AI tokens; 
 - `CHANGED` → `git diff <written_at_commit> -- <file>` shows what moved; re-read that part.
 - `MISSING` → the file is gone; find where it went (`npx maestrokit-vibe where <export>`).
 - `DEP-CHANGED` → a file it imports changed; check the parts that use it.
-- `NEW` → a file next to the module's files that no note lists; read it if the task touches it.
+- `NEW` → a source file (not a test) next to the module's files that no note lists; read it if the task touches it.
 
 Then: index (search its keywords) → the module note's section → `code-map/<folder>.md` → `npx maestrokit-vibe where <name>` → the code. UI work also reads `design-system.md`. Trust the code, then fix the note.
+
+## Close-check
+`npx maestrokit-vibe close-check` prints `knowledge: NO-NOTE <file> — add it to a module note` for a source file the part changed that no note's Sources lists: add it to a module note. A part with nothing to record (config-only, say) writes `Knowledge: none — <reason>` in `status.md`; that turns the NO-NOTE lines off, not CHANGED or MISSING.
 
 ## Update (end of a run)
 Write from `## Knowledge notes` in `status.md` and `git diff --stat <base>`; open a changed file only when the notes are not enough.

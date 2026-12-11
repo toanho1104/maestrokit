@@ -1,5 +1,6 @@
 ---
 description: Build one feature with the maestrokit flow — the main agent does every role (clarify, plan, code, knowledge), one independent mk-tester writes the tests first and checks the result. Two approval gates. Slower and more thorough than /mk-feat-fast.
+disable-model-invocation: true
 argument-hint: <feature description>
 ---
 

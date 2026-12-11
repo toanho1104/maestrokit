@@ -3,7 +3,7 @@ name: mk-knowledge
 description: The knowledge tree in .maestrokit/knowledge/ — how to look things up in it, and step 6 of /mk-feat and /mk-fix, which keeps it true for the modules a flow touched (index, structure, module notes with sources and shas).
 kind: role
 tier: 1
-version: 1.10.0
+version: 1.10.1
 ---
 
 # mk-knowledge
@@ -28,6 +28,7 @@ Purpose: <one line>
 ## Sources
 written_at_commit: <sha or "no git">
 | File | sha |   ← git blob sha (`git hash-object <file>`, first 12 hex)
+| `src/cart/total.ts` | 3f2a9c1b7d40 |
 ```
 
 ## Shared

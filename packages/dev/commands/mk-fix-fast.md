@@ -1,5 +1,6 @@
 ---
 description: Fix one bug with the maestrokit flow using one agent and no new tests — cheaper and faster than /mk-fix, but nothing reproduces or checks the fix independently. The approval gate, typecheck, lint and the existing tests still run.
+disable-model-invocation: true
 argument-hint: <bug description>
 ---
 

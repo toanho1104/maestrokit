@@ -2,6 +2,7 @@
   "rules/mk-ask.md",
   "shared/mk-stack-skill",
   "shared/mk-design-system",
+  "shared/mk-doc",
   "tech",
   "THIRD_PARTY.md",
   "LICENSE"

@@ -1,5 +1,6 @@
 ---
 description: Fix one bug with the maestrokit flow — an independent mk-tester reproduces it with a failing test, the main agent finds the root cause, you approve the cause and the fix (one gate), then the fix is checked independently. Slower and more thorough than /mk-fix-fast.
+disable-model-invocation: true
 argument-hint: <bug description>
 ---
 

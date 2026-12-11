@@ -3,7 +3,7 @@ name: mk-debug
 description: Steps 1 and 3 of /mk-fix — the Analyst describes the bug in a short bug.md (symptom, steps, expected vs actual, ACs, manual check), the Debugger finds the root cause and the smallest fix.
 kind: role
 tier: 1
-version: 1.3.1
+version: 1.3.2
 ---
 
 # mk-debug
@@ -11,7 +11,7 @@ version: 1.3.1
 ## Step 1 · Analyst — describe the bug
 Read (R2): `.maestrokit/knowledge/index.md` → the note of the module the bug is in (relevant sections) → `npx maestrokit where <name>` for names in the report. No code yet, except to answer a specific question (does this screen exist, what does this function return).
 New behavior instead of a bug (the app never did this) → stop before `bug.md`, say why in one line and recommend `/mk-feat` (`$mk-feat` on Codex); the developer picks **switch** or **keep** fixing. Switch: mark this spec `skipped`, delete its folder, then run `/mk-feat` from step 1 with the same description in `requirements.md` (from `/mk-fix-fast`: `/mk-feat-fast`; `$…` on Codex).
-Missing information (which screen, which input, how often, which platform) → ask the developer in rounds of ≤ 5 questions, ≤ 17 in total; each round's questions change code or an AC and have options, a recommendation and a default ("as recommended" accepts all). Never ask what the knowledge tree or code answers. A later round only asks what the answers raised; stop when nothing blocks. Still unclear → `## Open` in `bug.md` with the assumption taken, shown at the gate. Never guess the expected behavior: it comes from the developer or a business rule (`<m>.BR<n>`). A business rule marked `(inferred)` is unconfirmed (read from code): ask the developer when the request depends on it.
+Missing information (which screen, which input, how often, which platform) → ask the developer in rounds of ≤ 5 questions, ≤ 17 in total; each round's questions change code or an AC and have options, a recommendation and a default ("as recommended" accepts all). Never ask what the knowledge tree or code answers. A later round only asks what the answers raised; stop when nothing blocks. Write no `bug.md` or plan while something still blocks and questions remain. Still unclear → `## Open` in `bug.md` with the assumption taken, shown at the gate. Never guess the expected behavior: it comes from the developer or a business rule (`<m>.BR<n>`). A business rule marked `(inferred)` is unconfirmed (read from code): ask the developer when the request depends on it.
 
 `bug.md` (≤ 60 lines):
 ```

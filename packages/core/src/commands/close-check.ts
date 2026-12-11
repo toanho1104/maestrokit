@@ -4,6 +4,7 @@ import { execa } from 'execa';
 import { MaestroError } from '../errors.js';
 import { readInstallRecord } from '../install-record.js';
 import { lostDecisions, parseStatus, planHasHeader, type StatusInfo } from '../flow-tools/close-check.js';
+import { indexedAppFiles } from '../code-map.js';
 import { runStale } from '../knowledge.js';
 import { symbols, type Io } from '../lib/output.js';
 import type { PackageInfo } from '../package.js';
@@ -102,6 +103,14 @@ async function checkProblems(o: { cwd: string; name: string; part: string; statu
     }
   }
 
+  if (status.knowledgeNone === null) {
+    const listed = new Set(stale.listed);
+    const indexed = await indexedAppFiles(cwd);
+    for (const file of [...changed].sort()) {
+      if (indexed.has(file) && !listed.has(file)) problems.push(`knowledge: NO-NOTE ${file} — add it to a module note`);
+    }
+  }
+
   if (changed.size > 0 && status.notesNone === null) {
     const unreadable = status.started !== null && Number.isNaN(Date.parse(status.started));
     const since = unreadable ? null : await startedAt(path.join(cwd, ROOT, 'specs', o.part, 'status.md'), status.started);
@@ -146,9 +155,10 @@ export async function closeCheckCommand(o: { cwd: string; io: Io; pkg: PackageIn
     return 2;
   }
   const text = (await readOrNull(path.join(o.cwd, ROOT, 'specs', part, 'status.md'))) ?? '';
-  const problems = await checkProblems({ cwd: o.cwd, name, part, status: parseStatus(text) });
+  const status = parseStatus(text);
+  const problems = await checkProblems({ cwd: o.cwd, name, part, status });
   if (problems.length === 0) {
-    o.io.stdout.write('close-check: ok\n');
+    o.io.stdout.write(`close-check: ok${status.knowledgeNone === null ? '' : ` (Knowledge: none — ${status.knowledgeNone})`}\n`);
     return 0;
   }
   o.io.stdout.write(`${problems.map((p) => `close-check: ${p}`).join('\n')}\n`);

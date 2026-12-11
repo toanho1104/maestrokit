@@ -1,5 +1,6 @@
 ---
 description: Build the knowledge tree up front for a project that already has code — everything /mk-learn-shallow does, then a short note per module you pick (flows, business rules, files). Optional; /mk-feat and /mk-fix still grow the tree as they go.
+disable-model-invocation: true
 argument-hint: [modules…]
 ---
 

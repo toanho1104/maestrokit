@@ -47,6 +47,7 @@ Check first, so you do not lose time:
 | `/mk-fix-fast <bug description>` | the same with one agent and no new tests; the report lists manual check steps |
 | `/mk-learn-shallow [modules]` | for a project that already has code, cheap: knowledge index (one row per module, linked to the generated code map), structure map, a design system when it has screens, and the project's commands (lint, test, typecheck…, you confirm each) |
 | `/mk-learn-deep [modules]` | the same, plus a short note per module you pick (flows, business rules, files) |
+| `/mk-doc [technical \| overview]` | write `docs/technical.md` (for engineers) and `docs/overview.md` (plain words) from the knowledge tree, in your language; run it again and only the changed parts are rewritten |
 
 Which one to use: `/mk-feat` for a feature with rules worth testing (a form, a calculation, a flow between screens); `/mk-feat-fast` for a small change where a test adds little (a label, a color, a layout tweak); `/mk-fix` for a bug a test can show, `/mk-fix-fast` for one only you can see (look, device, timing). `-fast` was called `-notest` before 0.1.0-beta.3; `maestrokit update` replaces the old command files.
 
@@ -66,7 +67,6 @@ A request with several features is split into `.maestrokit/backlog.md` at step 1
 | 7 | main agent as **Lead** | report and a suggested commit — it never commits |
 
 For a feature that changes the UI or comes with a design, the plan includes the UI design (layout, reused components, tokens, what each state shows), checked against `design-system.md` in the knowledge tree — written by `/mk-learn-shallow` / `/mk-learn-deep` or on the first UI feature, and extended by later ones, so screens stay consistent.
-
 To build a design system in code, send images (a button, a card, a palette) or exact values (hex codes, fonts) with `/mk-feat`: you get tokens, base components and a gallery screen. To tidy an existing app, ask `/mk-feat` to tidy its design system; old screens move to the tokens only when a later change touches them.
 
 The `/mk-fix` flow works the same way with bugs: the main agent records the existing failures, looks up the bug's module in the knowledge tree and describes the bug (symptom, steps, expected vs actual, acceptance criteria), the tester agent first reproduces it with a failing test (or gives you manual check steps when a test cannot), the main agent finds the root cause and proposes the smallest fix, you approve it once (the only gate), the fix is made until the tests pass, the tester checks it (reproduction green, related tests, typecheck, lint), and the knowledge tree is updated when behavior changed. It recommends `/mk-feat` when the request is new behavior or a big change. The report puts manual checks first, if any, and suggests a `fix(…)` commit — it never commits.
@@ -128,7 +128,7 @@ The flows also run a few helper scripts of their own (typecheck, lint and tests,
 <summary>What gets installed</summary>
 
 On Claude Code (the other agents: Supported agents below):
-- `.claude/commands/` — `mk-feat.md`, `mk-feat-fast.md`, `mk-fix.md`, `mk-fix-fast.md`, `mk-learn-shallow.md`, `mk-learn-deep.md`
+- `.claude/commands/` — `mk-feat.md`, `mk-feat-fast.md`, `mk-fix.md`, `mk-fix-fast.md`, `mk-learn-shallow.md`, `mk-learn-deep.md`, `mk-doc.md`
 - `.claude/agents/` — `mk-tester.md`
 - `.claude/rules/` — `mk-rules.md` (the flow rules, loaded only while a flow works on `.maestrokit/specs/`) and `mk-ask.md` (check the source or ask, always on)
 - `.claude/skills/` — only short skills for your stack, the ones you picked at the learn step or added with `maestrokit skills add`, hidden outside the flow (no `/` menu entry, never loaded on their own) (React Native: `ts-core`, `rn-core`, `rn-testing`; Expo adds `expo-core`, `eas`, `expo-upgrade`; Flutter: `dart-core`, `flutter-core`, `flutter-testing`; Next.js: ts-core, nextjs-core)
@@ -212,7 +212,7 @@ The code was about the same quality: the same formatter, clean and correct in bo
 npx maestrokit@beta init --agent codex
 npx maestrokit@beta init --agent both
 ```
-- The flows are Codex skills run by name: `$mk-feat <description>`, `$mk-feat-fast`, `$mk-fix <bug description>`, `$mk-fix-fast`, `$mk-learn-shallow [modules]`, `$mk-learn-deep [modules]`. They follow the same steps and gates as on Claude Code.
+- The flows are Codex skills run by name: `$mk-feat <description>`, `$mk-feat-fast`, `$mk-fix <bug description>`, `$mk-fix-fast`, `$mk-learn-shallow [modules]`, `$mk-learn-deep [modules]`, `$mk-doc`. They follow the same steps and gates as on Claude Code.
 - Installed: `.agents/skills/` (the flows and the stack skills, each hidden from implicit use by `agents/openai.yaml`), the flow rules and the tester brief as `.maestrokit/steps/mk-rules.md` and `mk-tester.md`, a marked maestrokit block in `AGENTS.md` (created when missing; your text stays), and `.codex/rules/maestrokit.rules` with allow rules for the read-only commands a flow runs. `.maestrokit/` is otherwise the same as on Claude Code.
 - `update` and `uninstall` handle the Codex files from the install record; `uninstall` takes the block out of `AGENTS.md` and gives your file back as it was.
 - Tested with `codex-cli 0.173.0-alpha.4.1`.
@@ -231,7 +231,7 @@ Install for Antigravity (`claude,antigravity` installs both):
 ```
 npx maestrokit@beta init --agent antigravity
 ```
-- The flows are Antigravity skills typed by name: `/mk-feat <description>`, `/mk-feat-fast`, `/mk-fix <bug description>`, `/mk-fix-fast`, `/mk-learn-shallow [modules]`, `/mk-learn-deep [modules]`. Same steps and gates as on Claude Code.
+- The flows are Antigravity skills typed by name: `/mk-feat <description>`, `/mk-feat-fast`, `/mk-fix <bug description>`, `/mk-fix-fast`, `/mk-learn-shallow [modules]`, `/mk-learn-deep [modules]`, `/mk-doc`. Same steps and gates as on Claude Code.
 - Installed: `.agents/skills/` (the flows and the stack skills), the tester as the subagent `.agents/agents/mk-tester.md` (started with a fresh context, the parent's model), the flow rules as `.maestrokit/steps/mk-rules.md`, and a marked maestrokit block in `AGENTS.md` (created when missing; your text stays). `update` and `uninstall` work as for Codex.
 - Tester model: `testerModel` does not apply here; set `model:` in `.agents/agents/mk-tester.md` (`inherit`, `flash` or `pro`). `update` keeps your edited file.
 - Antigravity keeps command permissions in its Settings, not in the project: `init` prints the read-only commands the flows run; add them to the Allow list to avoid approval prompts. Its default preset runs commands in a sandbox without network, so a flow that installs a package asks to run outside it.
@@ -249,7 +249,7 @@ Install for Cursor's Agents Window (`claude,cursor` installs both):
 ```
 npx maestrokit@beta init --agent cursor
 ```
-- The flows are Cursor skills typed by name: `/mk-feat <description>`, `/mk-feat-fast`, `/mk-fix <bug description>`, `/mk-fix-fast`, `/mk-learn-shallow [modules]`, `/mk-learn-deep [modules]`. Each has `disable-model-invocation: true`, so it runs only when you type it. Same steps and gates as on Claude Code.
+- The flows are Cursor skills typed by name: `/mk-feat <description>`, `/mk-feat-fast`, `/mk-fix <bug description>`, `/mk-fix-fast`, `/mk-learn-shallow [modules]`, `/mk-learn-deep [modules]`, `/mk-doc`. Each has `disable-model-invocation: true`, so it runs only when you type it. Same steps and gates as on Claude Code.
 - Installed: `.cursor/skills/` (the flows and the stack skills), the tester as the subagent `.cursor/agents/mk-tester.md` (fresh context, the parent's model), the flow rules as `.maestrokit/steps/mk-rules.md`, and a marked maestrokit block in `AGENTS.md` (created when missing; your text stays). `update` and `uninstall` work as for Codex.
 - Tester model: `testerModel` does not apply here; set `model:` in `.cursor/agents/mk-tester.md` (`inherit` or a model ID). `update` keeps your edited file.
 - Command approvals: `init` prints the read-only commands the flows run. Add them in Cursor's Settings, or in `.cursor/permissions.json`, which maestrokit never writes because a `terminalAllowlist` there replaces your in-app allowlist:

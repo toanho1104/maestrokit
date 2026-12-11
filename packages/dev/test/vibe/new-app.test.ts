@@ -166,10 +166,10 @@ describe.skipIf(!HAS_VIBE)('AC5: go back', () => {
   });
 });
 
-describe.skipIf(!HAS_VIBE)('AC6: R6 allows exactly four git writes', () => {
+describe.skipIf(!HAS_VIBE)('AC6: R6 allows exactly five git writes', () => {
   const r6 = (): string => /- \*\*R6[^\n]*/.exec(text('rules/mk-rules.md'))?.[0] ?? '';
 
-  it('AC6: R6 names git init (by init), the part commit, the save commit and git revert', () => {
+  it('AC6: R6 names git init (by init), the first commit, the part commit, the save commit and git revert', () => {
     const t = r6();
     expect(t).toContain('git init');
     expect(t).toContain('git revert');

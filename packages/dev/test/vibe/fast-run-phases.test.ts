@@ -87,7 +87,8 @@ describe.skipIf(!HAS_VIBE)('mk-assist: phase list and fast run (vibe)', () => {
     expect(s).toMatch(/small UI|UI \/ text/i);
     expect(s).toMatch(/skip the spec and the tester/i);
     expect(s).toContain('quick fix, no new tests');
-    expect(s).toMatch(/close-check/);
+    // ends on verify exiting 0, then the part commit (the close-check needs a part with status.md)
+    expect(s).toMatch(/verify[^\n]*exits 0[\s\S]*commit/i);
   });
 
   it('AC6: at most 80 lines, a minor version bump over 1.4.0, description names the fast run and the progress list', async () => {

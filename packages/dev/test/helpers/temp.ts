@@ -26,6 +26,7 @@ export async function makeTempDir(prefix = 'mk-test-'): Promise<string> {
 }
 
 export async function removeDir(dir: string): Promise<void> {
+  if (!path.isAbsolute(dir)) throw new Error(`removeDir refuses a relative path (it would resolve against the cwd): ${dir}`);
   await rm(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
 }
 

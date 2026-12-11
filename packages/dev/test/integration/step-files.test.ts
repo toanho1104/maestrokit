@@ -136,13 +136,15 @@ describe('init (Claude Code) puts the step skills in .maestrokit/steps/ (BR1, BR
 });
 
 describe('init --agent codex: flows and stack skills only; mk-rules / mk-tester as step files (BR2, BR4, AC2)', () => {
-  it('AC2: .agents/skills/ holds only the 6 flows + the stack skills', async () => {
+  it('AC2: .agents/skills/ holds only the 7 flows + the stack skills', async () => {
     const s = await project('bare');
     await initAgents(s.projectDir, ['codex']);
     const dirs = await dirNames(abs(s.projectDir, '.agents/skills'));
     expect(dirs).toEqual(await flowNames()); // Changed for git-required init: no stack skill at init
     expect(dirs).toEqual(await expectedCodexSkills());
-    for (const gone of ['mk-rules', 'mk-tester', ...STEP_SKILLS]) expect(dirs, gone).not.toContain(gone);
+    // Changed for mk-doc: it is a flow (a command) and a step skill, so its folder stays in .agents/skills/.
+    const flows = await flowNames();
+    for (const gone of ['mk-rules', 'mk-tester', ...STEP_SKILLS.filter((n) => !flows.includes(n))]) expect(dirs, gone).not.toContain(gone);
   });
 
   it('AC2: .maestrokit/steps/mk-rules.md and mk-tester.md exist, without frontmatter, recorded; the step folders too', async () => {
@@ -319,7 +321,9 @@ describe('update from an install of the previous version (BR5, AC4)', () => {
     await initAgents(s.projectDir, ['codex']);
     await asPreviousInstall(s.projectDir, { codex: true });
     const { result } = await updateIn(s.projectDir);
-    for (const name of ['mk-rules', 'mk-tester', ...STEP_SKILLS]) expect(await exists(abs(s.projectDir, `.agents/skills/${name}`)), name).toBe(false);
+    // Changed for mk-doc: a step skill that is also a flow (mk-doc) keeps its .agents/skills/ folder.
+    const flowList = await flowNames();
+    for (const name of ['mk-rules', 'mk-tester', ...STEP_SKILLS.filter((n) => !flowList.includes(n))]) expect(await exists(abs(s.projectDir, `.agents/skills/${name}`)), name).toBe(false);
     for (const rel of CODEX_STEP_FILES) {
       expect(await exists(abs(s.projectDir, rel)), rel).toBe(true);
       expect(result.added, rel).toContain(rel);

@@ -28,10 +28,12 @@ Check first, so you do not lose time:
    ```
    npx maestrokit-vibe@beta init
    ```
-2. Open Claude Code in that folder and say what you want to build.
+2. Open Claude Code in that folder and say what you want to build. In an empty folder the first part creates the app: a web app (Next.js) for a website, or a phone app (Expo, or Flutter on request).
 3. Read the short plan, then type the go phrase it ends with.
 
 To try a mobile app, install Expo Go on your phone.
+
+To get documents about your app for other people, say "write the project documentation": you get a technical file and an overview in plain words in `docs/`.
 
 ### Codex (experimental)
 1. Run `npx maestrokit-vibe@beta init --agent codex`.

@@ -1,5 +1,6 @@
 ---
 description: Build one feature with the maestrokit flow using one agent and no new tests — cheaper and faster than /mk-feat, but nothing checks the work independently. Typecheck, lint and the existing tests still run.
+disable-model-invocation: true
 argument-hint: <feature description>
 ---
 

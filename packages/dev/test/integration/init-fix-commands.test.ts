@@ -39,10 +39,10 @@ describe('init installs the fix flow commands (AC7)', () => {
     expect(record.files.map((f) => f.path)).toEqual(expect.arrayContaining(FIX_COMMANDS));
   });
 
-  it('AC7: the init summary counts 6 commands (with /mk-learn-shallow and /mk-learn-deep)', async () => {
+  it('AC7: the init summary counts 7 commands (with /mk-learn-shallow, /mk-learn-deep and /mk-doc)', async () => {
     const s = await project();
     const { out } = await initIn(s.projectDir);
-    expect(out.stdout()).toMatch(/\b6 commands\b/);
+    expect(out.stdout()).toMatch(/\b7 commands\b/);
   });
 
   it('AC7: uninstall removes both fix commands', async () => {

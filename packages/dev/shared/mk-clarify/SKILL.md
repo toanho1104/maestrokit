@@ -3,7 +3,7 @@ name: mk-clarify
 description: Step 1 of /mk-feat — turn the developer's request into a short, testable requirements.md (business rules, acceptance criteria, scope, UI) after checking it against the knowledge tree.
 kind: role
 tier: 1
-version: 1.4.0
+version: 1.4.1
 ---
 
 # mk-clarify
@@ -31,7 +31,7 @@ Only when the request adds or changes what the user sees (a new screen, layout, 
 Screens and navigation · states (loading, empty, error, success) · inputs, validation · design source (missing → ask) · accessibility labels · dark mode.
 
 ## Ask
-Ask in rounds of ≤ 5 questions, ≤ 17 in total; each question changes code or an AC and has options, a recommendation and a default ("as recommended" accepts all). Never ask what the knowledge tree or code answers; a later round asks only what the answers raised; stop when nothing blocks. Still unclear → `## Open` with the assumption taken, shown at gate ①. Write answers into `requirements.md` at once.
+Ask in rounds of ≤ 5 questions, ≤ 17 in total; each question changes code or an AC and has options, a recommendation and a default ("as recommended" accepts all). Never ask what the knowledge tree or code answers; a later round asks only what the answers raised; stop when nothing blocks. Write no requirements or plan while something still blocks and questions remain. Still unclear → `## Open` with the assumption taken, shown at gate ①. Write answers into `requirements.md` at once.
 
 ## requirements.md (≤ 60 lines)
 ```

@@ -1,0 +1,116 @@
+import { existsSync } from 'node:fs';
+import { readFile } from 'node:fs/promises';
+import { execa } from 'execa';
+import { describe, expect, it } from 'vitest';
+import { repoPath } from './helpers/repo-root.js';
+import { HAS_VIBE } from './vibe/helpers.js';
+
+// Clarifying questions: ask until clear, with a cap (AC1–AC4). Key-word checks, so the wording can change.
+const read = async (p: string): Promise<string> => (await readFile(p, 'utf8')).replace(/\r\n/g, '\n');
+const ASSIST = repoPath('packages/vibe/shared/mk-assist/SKILL.md');
+const CLARIFY = repoPath('packages/dev/shared/mk-clarify/SKILL.md');
+const DEBUG = repoPath('packages/dev/shared/mk-debug/SKILL.md');
+const frontmatter = (t: string): string => /^---\n([\s\S]*?)\n---/.exec(t)?.[1] ?? '';
+const version = (t: string): string => /^version:\s*(\S+)/m.exec(frontmatter(t))?.[1] ?? '0.0.0';
+const atLeast = (v: string, min: string): boolean => {
+  const a = v.split('.').map(Number);
+  const b = min.split('.').map(Number);
+  for (let i = 0; i < 3; i++) if ((a[i] ?? 0) !== (b[i] ?? 0)) return (a[i] ?? 0) > (b[i] ?? 0);
+  return true;
+};
+const ready = (t: string): string => t.split(/^(?=## )/m).find((p) => /^## Ready test/.test(p)) ?? '';
+
+describe.skipIf(!HAS_VIBE)('AC1: mk-assist asks in rounds until the ready test passes (vibe)', () => {
+  it('AC1: at most 3 questions per round, each with options and a recommendation', async () => {
+    const s = ready(await read(ASSIST));
+    expect(s, 'a "## Ready test" section').not.toBe('');
+    expect(s).toMatch(/≤ ?3|at most 3|up to 3|3 questions/i);
+    expect(s).toMatch(/round/i);
+    expect(s).toMatch(/options?/i);
+    expect(s).toMatch(/recommend/i);
+  });
+
+  it('AC1: when an AC still cannot be written, a next round asks only about what remains, and says how many points remain', async () => {
+    const s = ready(await read(ASSIST));
+    expect(s).toMatch(/next round|another round|ask again|following round/i);
+    expect(s).toMatch(/only[^.\n]*(remain|left|still)|(remain|left|still)[^.\n]*only/i);
+    expect(s).toMatch(/how many[^.\n]*(remain|left|point)|(points?|questions?)[^.\n]*(remain|left)/i);
+  });
+
+  it('AC1: at most 5 rounds (15 questions)', async () => {
+    const s = ready(await read(ASSIST));
+    expect(s).toMatch(/≤ ?5 rounds|at most 5 rounds|up to 5 rounds|5 rounds|five rounds/i);
+  });
+
+  it('AC1: no spec or plan is written while the test fails and rounds remain', async () => {
+    const s = ready(await read(ASSIST));
+    expect(s).toMatch(/(no|never|not)[^.\n]*(spec|plan)[^.\n]*(while|until|as long as)|(while|until)[^.\n]*(fails?|unclear|still)[^.\n]*(no|never|not)[^.\n]*(spec|plan)/i);
+  });
+
+  it('AC1: after the last round the recommendation is taken, marked (assumed) and named in the summary', async () => {
+    const s = ready(await read(ASSIST));
+    expect(s).toMatch(/(after|last)[^.\n]*round[^.\n]*(assumed)|(assumed)[^.\n]*(after|last)[^.\n]*round/i);
+    expect(s).toMatch(/summary/i);
+  });
+
+  it('AC1: a request too big for one part is split into small slices first; never ask what the tree or code answers', async () => {
+    const s = ready(await read(ASSIST));
+    expect(s).toMatch(/(too big|too large|big)[^.\n]*(split|slice)|(split|slice)[^.\n]*(too big|too large|big)/i);
+    expect(s).toMatch(/never ask[^.\n]*(tree|code)|(tree|code)[^.\n]*answers?[^.\n]*never ask|not ask[^.\n]*(tree|code)/i);
+  });
+});
+
+describe('AC2: dev mk-clarify and mk-debug keep the limits and add the no-plan-while-blocked rule', () => {
+  it.each([CLARIFY, DEBUG])('AC2: %s keeps rounds of ≤ 5, ≤ 17 in total, options + recommendation + default', async (p) => {
+    const t = await read(p);
+    expect(t).toMatch(/≤ ?5/);
+    expect(t).toMatch(/≤ ?17[^.\n]*total|total[^.\n]*≤ ?17/);
+    expect(t).toMatch(/recommend/i);
+    expect(t).toMatch(/default/i);
+    expect(t).toMatch(/never ask[^.\n]*(tree|code)|not ask[^.\n]*(tree|code)/i);
+  });
+
+  it('AC2: mk-clarify writes no requirements or plan while something still blocks and questions remain', async () => {
+    expect(await read(CLARIFY)).toMatch(/(no|not|never)[^.\n]*(requirements|plan)[^.\n]*(while|until)[^.\n]*(block|unclear|open|remain)|(while|until)[^.\n]*(block|unclear)[^.\n]*(no|not|never)[^.\n]*(requirements|plan)/i);
+  });
+
+  it('AC2: mk-debug writes no bug.md while something still blocks and questions remain', async () => {
+    expect(await read(DEBUG)).toMatch(/(no|not|never)[^.\n]*(bug\.md|plan)[^.\n]*(while|until)[^.\n]*(block|unclear|open|remain)|(while|until)[^.\n]*(block|unclear)[^.\n]*(no|not|never)[^.\n]*(bug\.md|plan)/i);
+  });
+});
+
+describe('AC3: size, versions, check:skills', () => {
+  it.skipIf(!HAS_VIBE)('AC3: mk-assist at most 80 lines, version at least 1.7.0', async () => {
+    const t = await read(ASSIST);
+    expect(t.replace(/\n$/, '').split('\n').length).toBeLessThanOrEqual(80);
+    expect(atLeast(version(t), '1.7.0'), version(t)).toBe(true);
+  });
+
+  it('AC3: the dev skills are bumped (mk-clarify above 1.4.0, mk-debug above 1.3.1)', async () => {
+    const c = version(await read(CLARIFY));
+    const d = version(await read(DEBUG));
+    expect(atLeast(c, '1.4.1') && c !== '1.4.0', c).toBe(true);
+    expect(atLeast(d, '1.3.2'), d).toBe(true);
+  });
+
+  it('AC3: npm run check:skills passes', async () => {
+    const r = await execa('npm', ['run', 'check:skills'], { cwd: repoPath('.'), reject: false, shell: process.platform === 'win32' });
+    expect(r.exitCode, String(r.stderr).slice(-300)).toBe(0);
+  });
+});
+
+describe('AC4: changeset', () => {
+  it('AC4: one changeset for maestrokit and maestrokit-vibe, minor, plain text without internal IDs', async () => {
+    // Released: the changeset moves from .changeset/ to .changeset/pre/.
+    const pending = repoPath('.changeset/ask-rounds.md');
+    const f = existsSync(pending) ? pending : repoPath('.changeset/pre/ask-rounds.md');
+    expect(existsSync(f), '.changeset/ask-rounds.md (or under pre/)').toBe(true);
+    const fm = /^---\n([\s\S]*?)\n---\n([\s\S]*)$/.exec(await read(f));
+    expect(fm?.[1]).toMatch(/^"maestrokit":\s*minor\s*$/m);
+    expect(fm?.[1]).toMatch(/^"maestrokit-vibe":\s*minor\s*$/m);
+    const body = fm?.[2] ?? '';
+    expect(body.trim().length).toBeGreaterThan(20);
+    expect(body).toMatch(/question/i);
+    expect(body).not.toMatch(/\b[DPQ]\d{2,3}\b/);
+  });
+});

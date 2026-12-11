@@ -303,12 +303,13 @@ describe.skipIf(!HAS_VIBE)('AC6: the other agent choices and the dev edition', (
     const r = await runDev(['init', '--agent', 'codex', '--learn', 'skip'], p.dir, p.env);
     expect(r.exitCode, r.stderr).toBe(0);
     const added = (await listTree(p.dir, { skip })).filter((f) => !before.has(f));
-    const skills = ['mk-feat-fast', 'mk-feat', 'mk-fix-fast', 'mk-fix', 'mk-learn-deep', 'mk-learn-shallow'];
+    const skills = ['mk-doc', 'mk-feat-fast', 'mk-feat', 'mk-fix-fast', 'mk-fix', 'mk-learn-deep', 'mk-learn-shallow'];
     const expected = [
       'AGENTS.md', '.codex/rules/maestrokit.rules', '.maestrokit/config.yml', '.maestrokit/install.json',
       ...skills.flatMap((s) => [`.agents/skills/${s}/SKILL.md`, `.agents/skills/${s}/agents/openai.yaml`]),
-      ...['mk-clarify', 'mk-debug', 'mk-design-system', 'mk-implement', 'mk-knowledge', 'mk-plan', 'mk-stack-skill', 'mk-test'].map((s) => `.maestrokit/steps/${s}/SKILL.md`),
+      ...['mk-clarify', 'mk-debug', 'mk-design-system', 'mk-doc', 'mk-implement', 'mk-knowledge', 'mk-plan', 'mk-stack-skill', 'mk-test'].map((s) => `.maestrokit/steps/${s}/SKILL.md`),
       ...['structure-expo', 'structure-first', 'structure-flutter', 'structure-rn-bare', 'ui-design'].map((s) => `.maestrokit/steps/mk-plan/references/${s}.md`),
+      '.maestrokit/steps/mk-doc/references/style.md',
       '.maestrokit/steps/mk-rules.md', '.maestrokit/steps/mk-tester.md',
     ];
     expect([...added].sort()).toEqual([...expected].sort());

@@ -8,7 +8,7 @@ import { exists, listTree, REPO_ROOT, sha256Hex, writeText } from './temp.js';
 
 export const STEPS_REL = '.maestrokit/steps';
 /** The step skills the flows read by path (BR1). */
-export const STEP_SKILLS = ['mk-clarify', 'mk-debug', 'mk-design-system', 'mk-implement', 'mk-knowledge', 'mk-plan', 'mk-stack-skill', 'mk-test'] as const;
+export const STEP_SKILLS = ['mk-clarify', 'mk-debug', 'mk-design-system', 'mk-doc', 'mk-implement', 'mk-knowledge', 'mk-plan', 'mk-stack-skill', 'mk-test'] as const;
 
 const abs = (dir: string, rel: string): string => path.join(dir, ...rel.split('/'));
 

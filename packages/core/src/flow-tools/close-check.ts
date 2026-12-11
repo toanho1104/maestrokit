@@ -7,6 +7,8 @@ export interface StatusInfo {
   readonly decisionsAtStart: string[];
   /** the reason of a `Notes: none — <reason>` line */
   readonly notesNone: string | null;
+  /** the reason of a `Knowledge: none — <reason>` line */
+  readonly knowledgeNone: string | null;
 }
 
 /** Reads the lines of a part's `status.md` the close check cares about. */
@@ -15,12 +17,13 @@ export function parseStatus(text: string): StatusInfo {
   const started = /^Started:[ \t]*(\S+)/m.exec(text)?.[1] ?? null;
   const ids = /^Decisions at start:[ \t]*(.*)$/m.exec(text)?.[1] ?? '';
   const notesNone = /^Notes: none — (.+)$/m.exec(text)?.[1]?.trim() ?? null;
+  const knowledgeNone = /^Knowledge: none — (.+)$/m.exec(text)?.[1]?.trim() ?? null;
   const openC5 = text.split(/\r?\n/).some((line) => {
     if (!/^\|\s*C5\b/.test(line)) return false;
     const cells = line.trim().replace(/^\||\|$/g, '').split('|');
     return !/^done\b/i.test((cells.at(-1) ?? '').trim());
   });
-  return { base, started, openC5, decisionsAtStart: ids.split(/[,\s]+/).filter((s) => s !== ''), notesNone };
+  return { base, started, openC5, decisionsAtStart: ids.split(/[,\s]+/).filter((s) => s !== ''), notesNone, knowledgeNone };
 }
 
 /** The IDs with no `| <ID> |` row in the decisions file (all of them when the file is missing). */

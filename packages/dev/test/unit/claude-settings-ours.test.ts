@@ -62,8 +62,9 @@ describe('AC2: init merge keeps user hooks that only look like ours', () => {
 
 describe('AC2: our own shape is still added once, replaced and removed', () => {
   it('AC2: a fresh file gets exactly our three commands', async () => {
-    const plan = await planSettings(await makeTempDir('mk-ours-'), RULES, HOOKS);
-    cleanup.push(path.dirname(plan.path));
+    const dir = await makeTempDir('mk-ours-');
+    cleanup.push(dir); // plan.path is relative to the project (.claude/settings.local.json), never a path to remove
+    const plan = await planSettings(dir, RULES, HOOKS);
     if (plan.kind !== 'write') throw new Error('expected write');
     const hooks = (JSON.parse(plan.text) as { hooks: Hooks }).hooks;
     expect(all(hooks).sort()).toEqual(HOOKS.map((h) => h.command).sort());

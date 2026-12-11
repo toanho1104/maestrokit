@@ -9,7 +9,7 @@ import { makeTempDir, removeDir } from '../helpers/temp.js';
 import { DEV_ROOT, HAS_VIBE, VIBE_ROOT } from './helpers.js';
 
 // AC4: the vibe build copies a fixed list of paths from packages/dev into packages/vibe.
-const EXPECTED = ['rules/mk-ask.md', 'shared/mk-design-system', 'shared/mk-stack-skill', 'tech', 'THIRD_PARTY.md', 'LICENSE'];
+const EXPECTED = ['rules/mk-ask.md', 'shared/mk-design-system', 'shared/mk-doc', 'shared/mk-stack-skill', 'tech', 'THIRD_PARTY.md', 'LICENSE'];
 const collect = (v: unknown): string[] => (typeof v === 'string' ? [v] : Array.isArray(v) ? v.flatMap(collect) : v && typeof v === 'object' ? Object.values(v).flatMap(collect) : []);
 const norm = (s: string): string => s.replace(/\/+$/, '');
 const listed = (): string[] => collect(JSON.parse(readFileSync(path.join(VIBE_ROOT, 'shared-content.json'), 'utf8'))).map(norm);

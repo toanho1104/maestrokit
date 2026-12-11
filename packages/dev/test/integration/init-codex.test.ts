@@ -120,8 +120,10 @@ describe('init --agent codex: layout (AC2, BR2)', () => {
     await initAgents(s.projectDir, ['codex']);
     await addSkills(s.projectDir, RN_BARE_SKILLS); // Changed for git-required init: stack skills added after init
     const sources = new Map<string, string>();
-    for (const flow of await flowNames()) sources.set(flow, `commands/${flow}.md`);
+    const flows = await flowNames();
     for (const sk of await sourceSkills()) sources.set(sk.name, `${sk.dir}/SKILL.md`);
+    // Changed for mk-doc: it is a command (a flow in Codex) and also a step skill; the flow wins, as for mk-feat.
+    for (const flow of flows) sources.set(flow, `commands/${flow}.md`);
     sources.set('mk-tester', 'agents/tester/mk-tester.md');
     for (const name of await expectedCodexSkills(RN_BARE_SKILLS)) {
       const fm = parsedFrontmatter(await text(s.projectDir, `.agents/skills/${name}/SKILL.md`));
@@ -141,7 +143,9 @@ describe('init --agent codex: layout (AC2, BR2)', () => {
     const s = await project('bare');
     await initAgents(s.projectDir, ['codex']);
     await addSkills(s.projectDir, RN_BARE_SKILLS); // Changed for git-required init: stack skills added after init
-    const byName = new Map((await sourceSkills()).map((sk) => [sk.name, sk]));
+    // Changed for mk-doc: a name that is also a flow (command) is a flow here, not its step skill.
+    const flows = new Set(await flowNames());
+    const byName = new Map((await sourceSkills()).filter((sk) => !flows.has(sk.name)).map((sk) => [sk.name, sk]));
     expect(await codexSkillDirs(s.projectDir)).toEqual(await expectedCodexSkills(RN_BARE_SKILLS));
     for (const name of await expectedCodexSkills(RN_BARE_SKILLS)) {
       const dest = abs(s.projectDir, `.agents/skills/${name}`);
@@ -190,7 +194,7 @@ describe('init --agent codex: text (AC3, BR3)', () => {
     const s = await project('bare');
     await initAgents(s.projectDir, ['codex']);
     const flows = await flowNames();
-    expect(flows).toEqual(['mk-feat', 'mk-feat-fast', 'mk-fix', 'mk-fix-fast', 'mk-learn-deep', 'mk-learn-shallow']);
+    expect(flows).toEqual(['mk-doc', 'mk-feat', 'mk-feat-fast', 'mk-fix', 'mk-fix-fast', 'mk-learn-deep', 'mk-learn-shallow']);
     for (const flow of flows) {
       const body = bodyOf(await text(s.projectDir, `.agents/skills/${flow}/SKILL.md`));
       const input = body.indexOf('Input:');

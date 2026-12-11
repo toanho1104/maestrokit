@@ -1,5 +1,24 @@
 # maestrokit-vibe
 
+## 0.1.0-beta.4
+
+### Minor Changes
+
+- 2c4858b: When your request is still unclear after the first questions, the assistant now asks another round about only what remains, and writes no spec or plan until it can say what done means. Questions stay few per round with options and a recommendation, and after the last round the recommended choice is taken and named in the summary.
+
+## 0.1.0-beta.3
+
+### Minor Changes
+
+- 3ee7f57: New project documentation on request: two Markdown files written from what the tool already knows about your project, one for engineers and one in plain words for everyone else, in your language. Ask again later and only the parts that changed are rewritten. In maestrokit type the new document command; in maestrokit-vibe just ask for the project documentation.
+- 99dbd9b: In an empty folder, the first part can now create a web app (Next.js) as well as a phone app, and asks one plain question, web or phone, when your idea does not say. Every finished part also reports how many minutes it took and whether it was a full or a fast run.
+
+## 0.1.0-beta.2
+
+### Patch Changes
+
+- Show the progress list in the agent's own live task list again, instead of printing it as plain text in the chat.
+
 ## 0.1.0-beta.1
 
 ### Minor Changes
