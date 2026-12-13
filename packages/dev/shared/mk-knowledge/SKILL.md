@@ -3,7 +3,7 @@ name: mk-knowledge
 description: The knowledge tree in .maestrokit/knowledge/ — how to look things up in it, and step 6 of /mk-feat and /mk-fix, which keeps it true for the modules a flow touched (index, structure, module notes with sources and shas).
 kind: role
 tier: 1
-version: 1.10.1
+version: 1.10.2
 ---
 
 # mk-knowledge
@@ -55,7 +55,7 @@ A rule marked `(inferred)` that a gate confirmed: drop the marker; a gate that c
 In `/mk-fix`: update a note only when the fix changed behavior or a business rule; a note the bug proved wrong is fixed.
 Write from `## Knowledge notes` in `status.md` and `git diff --stat <base>`; open a changed file only when the notes are not enough.
 1. For each module the diff touched: update Purpose, Flows, Business rules and Files only where they changed; a new module → a new note and an index row.
-2. Recompute the Sources table; set `written_at_commit` to the current `git rev-parse --short HEAD`.
+2. Recompute the Sources table; set `written_at_commit` to the current `git rev-parse --short HEAD`: the commit the note was written on; the change itself lands in the next commit.
 3. First flow: write the `structure.md` approved at gate ②. Every flow: add the gate ② library answers to `Libraries:`.
    First UI flow: write the `design-system.md` approved at gate ② from its draft in the spec folder, then delete the draft. Later UI flows: add the new shared components or tokens to it.
 4. Keep the limits: cut old detail before adding. No copies of code — only what a reader needs to find it.

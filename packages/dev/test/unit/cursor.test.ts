@@ -85,10 +85,10 @@ describe('cursorStepText (AC3, BR3)', () => {
 });
 
 describe('Cursor stack skill text (AC4, BR4)', () => {
-  it('AC4: a stack skill SKILL.md → name + description only (auto-invocable, no Cursor block); body rewritten', () => {
+  it('AC4: a stack skill SKILL.md → name + description + disable-model-invocation: true (no Cursor block); body rewritten', () => {
     const src = '---\nname: rn-core\ndescription: React Native rules.\nversion: 1.0.0\n---\n\n# rn-core\nSee `.claude/skills/rn-testing/SKILL.md`.\n';
     const t = cursorSkillFromSource('skill', 'rn-core', src, 'tech/frameworks/react-native/rn-core/SKILL.md');
-    expect(parsedFrontmatter(t)).toEqual({ name: 'rn-core', description: 'React Native rules.' });
+    expect(parsedFrontmatter(t)).toEqual({ name: 'rn-core', description: 'React Native rules.', 'disable-model-invocation': true });
     const body = bodyOf(t);
     expect(body).toContain('See `.cursor/skills/rn-testing/SKILL.md`.');
     expect(body).not.toContain(CURSOR_FLOW_BLOCK.trim());

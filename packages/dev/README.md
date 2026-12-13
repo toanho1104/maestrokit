@@ -56,7 +56,7 @@ A request with several features is split into `.maestrokit/backlog.md` at step 1
 ## How a `/mk-feat` flow runs
 | # | Who | Step |
 |---|---|---|
-| 1 | main agent as **Analyst** | clarify: look up the knowledge tree, challenge the request, ask ≤ 5 questions → requirements |
+| 1 | main agent as **Analyst** | clarify: look up the knowledge tree, challenge the request, ask in rounds of ≤ 5 questions until nothing blocks → requirements |
 | ① | you | approve the requirements |
 | 2 | main agent as **Architect** | plan: decisions, files, interfaces, tasks; first feature: the structure map; a feature that changes the UI or comes with a design: the UI design |
 | ② | you | approve the plan, the UI design (a feature that changes the UI or comes with a design), the design system, new dependencies and the structure |

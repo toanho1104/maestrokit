@@ -29,7 +29,7 @@ import { readProject } from '../project.js';
 import { isFolderKind } from '../select.js';
 import { runTransaction, type StagedItem } from '../transaction.js';
 import { isInteractive, symbols, type Io } from '../lib/output.js';
-import { chooseLearn, runLearnStep, type LearnMode } from './learn-step.js';
+import { chooseLearn, runLearnStep, suggestionLine, type LearnMode } from './learn-step.js';
 
 export interface InitOptions {
   readonly cwd: string;
@@ -140,7 +140,7 @@ export async function runInit(o: InitOptions): Promise<InitSummary> {
   await assertGitRepo(dir, name);
   const agents: readonly AgentId[] = o.agents ?? ['claude'];
   const claude = agents.includes('claude');
-  const set = await computeInstallSet(dir, o.contentRoot ?? o.pkg.root, name, agents, [], undefined, edition.flowTools);
+  const set = await computeInstallSet(dir, o.contentRoot ?? o.pkg.root, name, agents, [], undefined, edition.flowTools, edition.flows);
   const { project, items } = set;
 
   const collisions: string[] = [];
@@ -340,6 +340,8 @@ export async function runInit(o: InitOptions): Promise<InitSummary> {
   ];
   // a chat edition (no start command) learns by itself and ends with its Done line, after the learn step
   const chat = edition.startCommand === null;
+  // no --learn and no terminal: the learn step is skipped without a question, so the install names the suggested stack skills
+  const suggestion = !chat && o.learn === undefined && !isInteractive(o.io) ? await suggestionLine(o.cwd, o.contentRoot ?? o.pkg.root, edition) : null;
   const claudeCounts = `${plural(counts.commands, 'command')} · ${plural(counts.agents, 'agent')} · ${plural(counts.skills, 'skill')} · ${plural(counts.rules, 'rule')}`;
   const codexCounts = edition.flowTools
     ? `Codex (experimental): ${plural(countKind(items, 'codex-agent'), 'agent')} · ${plural(set.codexHooks.length, 'hook')} · ${plural(countKind(items, 'codex-skill'), 'skill')}`
@@ -361,6 +363,7 @@ export async function runInit(o: InitOptions): Promise<InitSummary> {
       ...antigravityLines,
       ...cursorLines,
       `  ${String(set.stepFiles)} step files in ${STEPS_DIR}/`,
+      ...(suggestion === null ? [] : [suggestion]),
       ...(chat ? [] : doneLines),
       '',
     ].join('\n'),

@@ -3,13 +3,13 @@ name: mk-clarify
 description: Step 1 of /mk-feat — turn the developer's request into a short, testable requirements.md (business rules, acceptance criteria, scope, UI) after checking it against the knowledge tree.
 kind: role
 tier: 1
-version: 1.4.1
+version: 1.4.2
 ---
 
 # mk-clarify
 
 ## Read (R2)
-1. `.maestrokit/knowledge/index.md` — search its keywords first, then the module notes the request touches (relevant sections only).
+1. `.maestrokit/knowledge/index.md` — search its keywords first, then the module notes the request touches (relevant sections only). Check that a note is not stale before trusting it: run `npx maestrokit stale <module>` once per flow; a stale note → read the code of the changed files and say so.
 2. No matching note → `npx maestrokit where <name>` and `grep -l <keyword>` (file list only); open only the 2–3 best matches, never scan the project; write "not in the knowledge tree yet: <area>" in `requirements.md` §Open.
 3. Code only to answer a specific question — not to design.
 4. An unfinished spec for the same feature — reuse what is still true.
@@ -18,7 +18,7 @@ version: 1.4.1
 - A bug in existing behavior (it should work and does not) → stop before `requirements.md`, say why in one line and recommend `/mk-fix` (`$mk-fix` on Codex); the developer picks **switch** or **keep** building.
 - Switch: mark this spec `skipped`, delete its folder, run `/mk-fix` from step 1 with the same description in `bug.md` (from `/mk-feat-fast`: `/mk-fix-fast`; `$…` on Codex).
 - Several features in one request → list them in dependency order, one line each; gate ① approves the list with the requirements; write it to `.maestrokit/backlog.md` and build the first one only.
-- Backlog line: `- [ ] <feature> — <one line> (after: <feature> | none)`; `- [x]` once built.
+- Backlog line: `- [ ] <feature> — <one line> (after: <feature> | none)`; `- [x]` once built. It holds only what the developer said, never a guessed detail.
 
 ## Think
 - A business rule marked `(inferred)` is unconfirmed (read from code): ask the developer when the request depends on it.
@@ -31,7 +31,9 @@ Only when the request adds or changes what the user sees (a new screen, layout, 
 Screens and navigation · states (loading, empty, error, success) · inputs, validation · design source (missing → ask) · accessibility labels · dark mode.
 
 ## Ask
-Ask in rounds of ≤ 5 questions, ≤ 17 in total; each question changes code or an AC and has options, a recommendation and a default ("as recommended" accepts all). Never ask what the knowledge tree or code answers; a later round asks only what the answers raised; stop when nothing blocks. Write no requirements or plan while something still blocks and questions remain. Still unclear → `## Open` with the assumption taken, shown at gate ①. Write answers into `requirements.md` at once.
+Before the first round, list the unclear points, numbered. Ask in rounds of ≤ 5 questions, no total cap; a later round opens with how many points remain and asks only what remains and what the answers raised. Each question changes code or an AC and has options, a recommendation and a default ("as recommended" accepts all). Never ask what the knowledge tree or code answers.
+After every round check the answers again: an answer can open new points. Run the ambiguity scan together with this check. Go on asking until nothing blocks. Keep the answers in the chat while something blocks; write no requirements or plan until nothing does, then write them all.
+`## Open` holds an assumption only when the developer said to go on without an answer, or for a choice that changes no AC; it is shown at gate ①.
 
 ## requirements.md (≤ 60 lines)
 ```

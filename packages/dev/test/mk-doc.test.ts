@@ -4,6 +4,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { execa } from 'execa';
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
+import { stripCodexNotes } from '@maestrokit/core/codex.js';
 import { initAgents } from './helpers/codex.js';
 import { initIn, setupProject, type ProjectSetup } from './helpers/project.js';
 import { repoPath } from './helpers/repo-root.js';
@@ -167,7 +168,8 @@ describe('AC6: dev command and installs', () => {
     const s = await project();
     await initIn(s.projectDir);
     expect(await read(abs(s.projectDir, '.claude/commands/mk-doc.md'))).toBe(await read(COMMAND));
-    expect(await read(abs(s.projectDir, '.maestrokit/steps/mk-doc/SKILL.md'))).toBe(await read(SKILL));
+    // Changed for the Codex form of the learn command: an install without Codex drops the Codex notes of the source.
+    expect(await read(abs(s.projectDir, '.maestrokit/steps/mk-doc/SKILL.md'))).toBe(stripCodexNotes(await read(SKILL)));
     expect(await read(abs(s.projectDir, '.maestrokit/steps/mk-doc/references/style.md'))).toBe(await read(STYLE));
     const record = JSON.parse(await read(abs(s.projectDir, '.maestrokit/install.json'))) as { files: Array<{ path: string }> };
     expect(record.files.map((f) => f.path)).toEqual(expect.arrayContaining(['.claude/commands/mk-doc.md', '.maestrokit/steps/mk-doc/SKILL.md']));
@@ -207,7 +209,7 @@ describe.skipIf(!HAS_VIBE)('AC6: vibe edition', () => {
     cleanup.push(home);
     const r = await runVibe(['init', '--learn', 'skip'], s.projectDir, { HOME: home, USERPROFILE: home, GIT_CEILING_DIRECTORIES: s.root });
     expect(r.exitCode, r.stderr).toBe(0);
-    expect(await read(abs(s.projectDir, '.maestrokit/steps/mk-doc/SKILL.md'))).toBe(await read(path.join(VIBE_ROOT, 'shared', 'mk-doc', 'SKILL.md')));
+    expect(await read(abs(s.projectDir, '.maestrokit/steps/mk-doc/SKILL.md'))).toBe(stripCodexNotes(await read(path.join(VIBE_ROOT, 'shared', 'mk-doc', 'SKILL.md'))));
   });
 
   it('AC6: mk-assist follows mk-doc when the user asks for project documentation, and stays at most 85 lines', async () => {

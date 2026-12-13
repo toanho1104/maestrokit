@@ -195,7 +195,8 @@ describe('init --agent codex: text (AC3, BR3)', () => {
     await initAgents(s.projectDir, ['codex']);
     const flows = await flowNames();
     expect(flows).toEqual(['mk-doc', 'mk-feat', 'mk-feat-fast', 'mk-fix', 'mk-fix-fast', 'mk-learn-deep', 'mk-learn-shallow']);
-    for (const flow of flows) {
+    // Retargeted: the block is only for the flows that start the tester; mk-doc and the learn flows have none.
+    for (const flow of flows.filter((f) => ['mk-feat', 'mk-fix'].includes(f))) {
       const body = bodyOf(await text(s.projectDir, `.agents/skills/${flow}/SKILL.md`));
       const input = body.indexOf('Input:');
       expect(input, flow).toBeGreaterThan(0);
@@ -204,6 +205,17 @@ describe('init --agent codex: text (AC3, BR3)', () => {
       for (const needle of ['mk-rules', 'generic subagent', 'no conversation history', '⚠ tester not independent', 'You are mk-tester: read `.maestrokit/steps/mk-tester.md`']) {
         expect(block, `${flow}: ${needle}`).toContain(needle);
       }
+    }
+    // the fast flows keep the rules pointer, with no tester preamble
+    for (const flow of flows.filter((f) => ['mk-feat-fast', 'mk-fix-fast'].includes(f))) {
+      const t = await text(s.projectDir, `.agents/skills/${flow}/SKILL.md`);
+      expect(t, `${flow}: pointer`).toContain('mk-rules');
+      expect(t, `${flow}: preamble`).not.toContain('⚠ tester not independent');
+    }
+    for (const flow of flows.filter((f) => ['mk-doc', 'mk-learn-deep', 'mk-learn-shallow'].includes(f))) {
+      const body = bodyOf(await text(s.projectDir, `.agents/skills/${flow}/SKILL.md`));
+      const block = body.slice(0, Math.max(body.indexOf('Input:'), 0));
+      for (const needle of ['mk-rules', 'generic subagent', '⚠ tester not independent', 'mk-tester']) expect(block, `${flow}: ${needle}`).not.toContain(needle);
     }
   });
 });

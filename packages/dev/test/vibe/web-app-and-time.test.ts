@@ -21,6 +21,13 @@ const atLeast = (v: string, min: string): boolean => {
   return true;
 };
 
+// The report layout may sit in references/layouts.md next to mk-assist (a missing file reads as '').
+const reportText = async (): Promise<string> => {
+  const layouts = path.join(VIBE_ROOT, 'shared', 'mk-assist', 'references', 'layouts.md');
+  const extra = await read(layouts).catch(() => '');
+  return `${section(await read(ASSIST), /^## Report/)}\n${extra}`;
+};
+
 describe.skipIf(!HAS_VIBE)('mk-new-app web app and part time (vibe)', () => {
   it('AC1: Choose offers Next.js (web app) beside Expo and Flutter, with the routing by idea', async () => {
     const s = section(await read(NEWAPP), /^## Choose/);
@@ -70,7 +77,7 @@ describe.skipIf(!HAS_VIBE)('mk-new-app web app and part time (vibe)', () => {
   });
 
   it('AC5: mk-assist Report gives minutes since Started: of status.md and whether it was a full or fast run', async () => {
-    const s = section(await read(ASSIST), /^## Report/);
+    const s = await reportText();
     expect(s).toMatch(/minutes?/i);
     expect(s).toMatch(/Started:?/);
     expect(s).toMatch(/status\.md/);
@@ -78,7 +85,7 @@ describe.skipIf(!HAS_VIBE)('mk-new-app web app and part time (vibe)', () => {
   });
 
   it('AC5: the small UI fast path (no status.md) is not asked for a time', async () => {
-    const s = section(await read(ASSIST), /^## Report/);
+    const s = await reportText();
     expect(s).toMatch(/(fast path|quick fix|small UI)[^.\n]*(no|not|without|skip)[^.\n]*(time|status\.md)|(no|not|without)[^.\n]*status\.md[^.\n]*(time|fast path|quick fix)|(no|not)[^.\n]*time[^.\n]*(fast path|quick fix|small UI)/i);
   });
 

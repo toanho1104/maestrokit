@@ -168,7 +168,9 @@ describe('init --agent cursor: tester subagent (AC2, BR2)', () => {
   it('AC2: every flow skill starts with the Cursor block (mk-rules step file, mk-tester subagent, ⚠ tester not independent)', async () => {
     const s = await project();
     await initAgents(s.projectDir, ['cursor']);
-    for (const flow of await flowNames()) {
+    // Retargeted: the block is only for the flows that start the tester; mk-doc and the learn flows have none.
+    const all = await flowNames();
+    for (const flow of all.filter((f) => ['mk-feat', 'mk-fix'].includes(f))) {
       const body = bodyOf(await text(s.projectDir, `.cursor/skills/${flow}/SKILL.md`));
       const input = body.indexOf('Input:');
       expect(input, flow).toBeGreaterThan(0);
@@ -176,6 +178,17 @@ describe('init --agent cursor: tester subagent (AC2, BR2)', () => {
       for (const needle of ['`.maestrokit/steps/mk-rules.md`', 'mk-tester', 'subagent', '⚠ tester not independent']) {
         expect(block, `${flow}: ${needle}`).toContain(needle);
       }
+    }
+    // the fast flows keep the rules pointer, with no tester preamble
+    for (const flow of all.filter((f) => ['mk-feat-fast', 'mk-fix-fast'].includes(f))) {
+      const t = await text(s.projectDir, `.cursor/skills/${flow}/SKILL.md`);
+      expect(t, `${flow}: pointer`).toContain('mk-rules');
+      expect(t, `${flow}: preamble`).not.toContain('⚠ tester not independent');
+    }
+    for (const flow of all.filter((f) => ['mk-doc', 'mk-learn-deep', 'mk-learn-shallow'].includes(f))) {
+      const b = bodyOf(await text(s.projectDir, `.cursor/skills/${flow}/SKILL.md`));
+      const block = b.slice(0, Math.max(b.indexOf('Input:'), 0));
+      for (const needle of ['`.maestrokit/steps/mk-rules.md`', 'mk-tester', 'subagent', '⚠ tester not independent']) expect(block, `${flow}: ${needle}`).not.toContain(needle);
     }
   });
 });
@@ -215,7 +228,7 @@ describe('init --agent cursor: flow rules and AGENTS.md (AC3, BR3)', () => {
 });
 
 describe('stack skills on a Cursor install (AC4, BR4)', () => {
-  it('AC4: skills add rn-core → .cursor/skills/rn-core/ = the source files (references byte for byte), name + description, recorded and excluded; no .claude/ or .agents/', async () => {
+  it('AC4: skills add rn-core → .cursor/skills/rn-core/ = the source files (references byte for byte), name + description + disable-model-invocation, recorded and excluded; no .claude/ or .agents/', async () => {
     const s = await project('no-manifest');
     await initAgents(s.projectDir, ['cursor']);
     await addStackSkill(s.projectDir, 'rn-core');
@@ -226,7 +239,7 @@ describe('stack skills on a Cursor install (AC4, BR4)', () => {
       expect(await readFile(abs(dest, f), 'utf8'), f).toBe(await readFile(path.join(REPO_ROOT, ...src.dir.split('/'), ...f.split('/')), 'utf8'));
     }
     const fm = parsedFrontmatter(await readFile(abs(dest, 'SKILL.md'), 'utf8'));
-    expect(fm).toEqual({ name: 'rn-core', description: await sourceDescription(`${src.dir}/SKILL.md`) });
+    expect(fm).toEqual({ name: 'rn-core', description: await sourceDescription(`${src.dir}/SKILL.md`), 'disable-model-invocation': true });
     const rec = await readRecord(s.projectDir);
     expect(rec.skills).toEqual(['rn-core']);
     expect(rec.excludeEntries ?? []).toContain('/.cursor/skills/rn-core/');

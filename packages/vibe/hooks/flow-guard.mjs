@@ -3,7 +3,7 @@
 //   node flow-guard.mjs stop    (Stop hook: no end of turn while a step is in-progress)
 //   node flow-guard.mjs prompt  (UserPromptSubmit hook: how to treat a message sent mid-run)
 //   node flow-guard.mjs edit    (PreToolUse hook: who may edit what; Claude Code only)
-// Reads .maestrokit/specs/*/status.md (step table `| Step | Who | State |`).
+// Reads .maestrokit/specs/*/status.md (step table `| Step | Who | State |`) and .maestrokit/run.md (a chain: `| Part | State | ... |`, `Paused:`).
 
 import { readFileSync, readdirSync } from 'node:fs';
 import { basename, dirname, join, posix } from 'node:path';
@@ -45,7 +45,7 @@ function parseSteps(text) {
   return steps;
 }
 
-/** Open parts (C5 close not done) with their first in-progress / waiting / halted step. */
+/** Open parts (C5 close not done, stopped or skipped) with their first in-progress / waiting / halted step. */
 function openParts(root) {
   const parts = [];
   let names;
@@ -63,12 +63,37 @@ function openParts(root) {
     }
     if (steps.length === 0) continue;
     const close = steps.find((s) => /^C5\b/.test(s.step));
-    if (close && close.state === 'done') continue;
+    if (close && ['done', 'stopped', 'skipped'].includes(close.state)) continue;
     const pick = (states) => steps.find((s) => states.includes(s.state));
     const hit = pick(['in-progress']) ?? pick(['waiting']) ?? pick(['blocked', 'paused']) ?? null;
     parts.push({ name, step: hit ? hit.step : '', state: hit ? hit.state : 'open' });
   }
   return parts;
+}
+
+/** The chain of `.maestrokit/run.md`: its open rows (todo, in-progress), its `Next:` line and whether it is paused. Null when there is none. */
+function openChain(root) {
+  let text;
+  try {
+    text = readFileSync(join(root, '.maestrokit', 'run.md'), 'utf8');
+  } catch {
+    return null;
+  }
+  const rows = [];
+  for (const line of text.split(/\r?\n/)) {
+    const cells = line.split('|').map((c) => c.trim());
+    if (cells.length < 4) continue;
+    const part = cells[1];
+    const state = (cells[2] ?? '').split(/\s/)[0];
+    if (!part || part === 'Part' || /^-+$/.test(part)) continue;
+    if (state === 'todo' || state === 'in-progress') rows.push({ part, state });
+  }
+  if (rows.length === 0) return null;
+  return {
+    rows,
+    paused: /^Paused:/m.test(text),
+    next: (text.match(/^Next:[ \t]*(.*)$/m)?.[1] ?? '').trim(),
+  };
 }
 
 const TEST_FILE = /(\.test\.|\.spec\.|_test\.dart$)/;
@@ -118,9 +143,24 @@ function run() {
   const parts = openParts(root);
 
   if (mode === 'stop') {
-    const running = parts.find((p) => p.state === 'in-progress');
-    if (!running || input.stop_hook_active === true) return;
+    if (input.stop_hook_active === true) return;
     if (Array.isArray(input.background_tasks) && input.background_tasks.length > 0) return;
+    const running = parts.find((p) => p.state === 'in-progress');
+    if (!running) {
+      const chain = openChain(root);
+      // a step waiting for the user or blocked is a question to the user: ending the turn is right
+      const asking = parts.some((p) => p.state === 'waiting' || p.state === 'blocked');
+      if (chain && !chain.paused && !asking) {
+        out({
+          decision: 'block',
+          reason:
+            `The chain in .maestrokit/run.md is open (${chain.rows.map((r) => `${r.part}: ${r.state}`).join(', ')}). ` +
+            'Do not end the turn: read its "Next:" line and go on with that part; ' +
+            'if the user said stop, write "Paused: <time>" in run.md first.',
+        });
+      }
+      return;
+    }
     out({
       decision: 'block',
       reason:
@@ -130,12 +170,22 @@ function run() {
     return;
   }
 
-  if (parts.length === 0) return;
+  const chain = openChain(root);
+  const chainLines = chain
+    ? [
+        `- A chain is open in .maestrokit/run.md${chain.paused ? ' (paused)' : ''}; open parts: ${chain.rows.map((r) => `${r.part} (${r.state})`).join(', ')}.${chain.next ? ` Next: ${chain.next}` : ''}`,
+        'Stop or pause → write "Paused: <time>" in run.md; "continue" → remove that line and go on.',
+      ]
+    : [];
+  if (parts.length === 0 && chainLines.length === 0) return;
   const lines = parts.map((p) => (p.step ? `- ${p.name}: step "${p.step}" is ${p.state}.` : `- ${p.name}: open.`));
   const context = [
     'maestrokit flow guard: a run is open:',
     ...lines,
+    ...chainLines,
     'Treat this message as: stop or pause → stop the running step and mark it paused in status.md; ' +
+      'continue → read run.md "Next:" first (a chain), then the part\'s status.md "Next:", and redo a step found in-progress from its start; ' +
+      'an answer to a step that is waiting → it answers that step: record it, set the step back to in-progress and go on with it; ' +
       'question → answer briefly from the spec files, start nothing new; ' +
       'new request → add it to "## Follow-ups" in status.md and handle it after the run.',
   ].join('\n');

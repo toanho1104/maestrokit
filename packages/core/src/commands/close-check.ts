@@ -28,7 +28,7 @@ async function git(cwd: string, args: readonly string[]): Promise<{ ok: boolean;
 
 const lines = (s: string): string[] => s.split(/\r?\n/).map((l) => l.trim()).filter((l) => l !== '');
 
-/** Part folders of `.maestrokit/specs/` whose status.md has an open C5 row. */
+/** Part folders of `.maestrokit/specs/` whose status.md has an open C5 row (not done, stopped or skipped). */
 async function openParts(cwd: string): Promise<string[]> {
   const specs = path.join(cwd, ROOT, 'specs');
   let entries: string[];
@@ -123,7 +123,10 @@ async function checkProblems(o: { cwd: string; name: string; part: string; statu
     }
   }
 
-  if (!planHasHeader(await readOrNull(path.join(cwd, ROOT, 'plan.md')))) {
+  const planText = await readOrNull(path.join(cwd, ROOT, 'plan.md'));
+  if (planText === null) {
+    problems.push(`plan: ${ROOT}/plan.md is missing — create it with the table header row (| ID | Item |)`);
+  } else if (!planHasHeader(planText)) {
     problems.push(`plan: ${ROOT}/plan.md lost its table header row (| ID | Item |)`);
   }
   const lost = lostDecisions(status.decisionsAtStart, await readOrNull(path.join(cwd, ROOT, 'decisions.md')));
@@ -150,7 +153,7 @@ export async function closeCheckCommand(o: { cwd: string; io: Io; pkg: PackageIn
   } else if (open.length === 1 && open[0] !== undefined) {
     part = open[0];
   } else {
-    const detail = open.length === 0 ? 'no open part (no status.md under specs/ with a C5 row not done)' : `several open parts: ${open.join(', ')} — pick one with --part <folder>`;
+    const detail = open.length === 0 ? 'no open part (no status.md under specs/ with a C5 row that is not done, stopped or skipped)' : `several open parts: ${open.join(', ')} — pick one with --part <folder>`;
     o.io.stderr.write(`${symbols.error} ${detail}\n`);
     return 2;
   }

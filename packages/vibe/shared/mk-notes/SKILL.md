@@ -3,7 +3,7 @@ name: mk-notes
 description: How the assistant keeps project notes — layered (index, topics), the plan table and the decisions file, updated in place when something is settled.
 kind: role
 tier: 1
-version: 1.0.1
+version: 1.1.0
 ---
 
 # mk-notes
@@ -17,11 +17,12 @@ Notes let a talk or a run resume after a token limit, a crash or a context clear
 ```
 | ID | Item | Status |
 |---|---|---|
-| P1 | <one line> | draft · ready · done |
+| P1 | <one line> | draft · ready · done · stopped |
 ```
-  A `draft` row ends its line with the points still unclear, e.g. `draft · 4 points to ask`; they are asked before the part gets a spec.
+  `stopped`: a part that failed after 2 fix rounds in a chain (its work was reverted).
+  The first part writes `plan.md` and `notes/index.md` first, so `close-check` finds them. A `draft` row ends its line with the points still unclear, e.g. `draft · 4 points to ask`; they are asked before the part gets a spec.
 - `.maestrokit/decisions.md`: one row per decision in force, `| ID | Date | Decision |` (`D1`, `D2`…); a replaced decision is struck through and points to the new one.
-- Resume order: index → the one topic in progress → a running spec's `status.md` `Next:`.
+- Resume order: index → the one topic in progress → a chain's `run.md` `Next:` → a running spec's `status.md` `Next:`.
 
 ## Writing
 - Update in place, never append-only; delete what is no longer true.

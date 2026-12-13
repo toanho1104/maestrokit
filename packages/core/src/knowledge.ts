@@ -1,6 +1,6 @@
 import { readdir, readFile } from 'node:fs/promises';
 import path from 'node:path';
-import { buildMap, indexedAppFiles } from './code-map.js';
+import { buildMap, importsOfFiles, indexedAppFiles } from './code-map.js';
 import { gitBlobSha } from './hash.js';
 import { DEFAULT_KNOWLEDGE_DIR } from './knowledge-dir.js';
 
@@ -122,6 +122,17 @@ export async function runStale(o: { cwd: string; name: string; knowledgeDir?: st
           reportedNew.add(rel);
           added.push(rel);
         }
+      }
+    }
+    // a file a listed file imports and no note lists is NEW too, wherever it sits
+    const imported = rows.length === 0 ? new Map<string, string[]>() : await importsOfFiles(o.cwd, o.name, rows);
+    for (const rel of rows) {
+      for (const dep of imported.get(rel) ?? []) {
+        if (listed.has(dep) || reportedNew.has(dep)) continue;
+        indexed ??= await indexedAppFiles(o.cwd);
+        if (!indexed.has(dep)) continue;
+        reportedNew.add(dep);
+        added.push(dep);
       }
     }
     results.push({ module: note.module, changed, missing, new: added, rows });

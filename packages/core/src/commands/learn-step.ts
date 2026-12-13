@@ -61,6 +61,19 @@ function skipLines(agents: readonly AgentId[], edition: Edition): string[] {
   return [`Later: \`npx ${edition.name} detect\` suggests stack skills for this project,`, `then type ${typedCommands(agents, 'shallow', edition)} to build the knowledge tree.`];
 }
 
+/**
+ * One line naming the stack skills `detect` suggests and the command that installs them; null when the project has no
+ * detected stack or detection fails. `init` prints it when it skips the learn step without asking (it installs none itself).
+ */
+export async function suggestionLine(cwd: string, contentRoot: string, edition: Edition): Promise<string | null> {
+  try {
+    const skills = (await detectWithSuggestions(cwd, contentRoot, edition.name)).suggestions.map((s) => s.skill);
+    return skills.length === 0 ? null : `Suggested stack skills: ${skills.join(', ')} — add them with \`npx ${edition.name} skills add --suggested\`.`;
+  } catch {
+    return null;
+  }
+}
+
 export interface LearnStepOptions {
   readonly cwd: string;
   readonly io: Io;

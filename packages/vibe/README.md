@@ -48,7 +48,11 @@ What differs: the assistant rule is in `AGENTS.md`, the developer and tester are
 3. The developer writes the code until the tests pass; the tester checks the result.
 4. The assistant updates the knowledge tree and notes, then reports in plain words and makes one commit.
 
-You can pick a fast run without the tester: the spec is still written and the existing tests still run, but no new tests are added. Some parts always get the full run with tests: the first app, payments or money, login or accounts, stored user data and bug fixes.
+You can pick a fast run without the tester: the spec is still written and the existing tests still run, but no new tests are added. For the first app, payments or money, login or accounts, stored user data and bug fixes the assistant recommends the tester, with a reason; it is never forced.
+
+Talk through several parts first, then run them all in one go.
+The progress is kept in `.maestrokit/run.md`, so you can resume after a break: say "continue".
+A part that keeps failing is put back, its error goes in the final report, and the other parts go on.
 
 ## Quick fixes
 A small tweak to a wording, colour, spacing or layout skips the spec and the tester: one quick fix, the existing tests still run, and the report says so.

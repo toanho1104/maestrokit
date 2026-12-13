@@ -6,6 +6,7 @@ import type { AgentId } from './agents.js';
 import { allowPrefixes, allowRules, flowGuardHooks, HOOKS_DIR, type HookSpec } from './claude-settings.js';
 import { codexGuardHooks, type CodexHookSpec } from './codex-hooks.js';
 import { readConfig } from './config.js';
+import type { FlowSelect } from './agent-text.js';
 import { CODEX_AGENTS_DIR, CODEX_FLOW_NOTE, CODEX_RULES_PATH, CODEX_SKILLS_DIR, codexAgentToml, codexRulesText, codexSkillFromSource, codexStepText, OPENAI_YAML, OPENAI_YAML_PATH, STEPS_DIR, stripCodexNotes, type CodexSourceKind } from './codex.js';
 
 export { STEPS_DIR };
@@ -107,11 +108,11 @@ function codexItems(claude: readonly InstallItem[]): { item: InstallItem; from: 
 const textFile = (p: string, text: string): SetFile => ({ path: p, sha256: sha256Text(text), text });
 
 /** Files of one Codex skill: SKILL.md generated, references copied, agents/openai.yaml. */
-async function codexSkillFiles(contentRoot: string, item: InstallItem, from: CodexSourceKind): Promise<SetFile[]> {
+async function codexSkillFiles(contentRoot: string, item: InstallItem, from: CodexSourceKind, flows?: FlowSelect): Promise<SetFile[]> {
   const name = path.posix.basename(item.target);
   const files: SetFile[] = [textFile(`${item.target}/${OPENAI_YAML_PATH}`, OPENAI_YAML)];
   const skillMd = from === 'skill' ? abs(item.source, 'SKILL.md') : item.source;
-  files.push(textFile(`${item.target}/SKILL.md`, codexSkillFromSource(from, name, await readFile(skillMd, 'utf8'), posix(contentRoot, skillMd))));
+  files.push(textFile(`${item.target}/SKILL.md`, codexSkillFromSource(from, name, await readFile(skillMd, 'utf8'), posix(contentRoot, skillMd), flows)));
   if (from === 'skill') {
     for (const rel of await filesUnder(item.source)) {
       if (rel === 'SKILL.md') continue;
@@ -129,7 +130,7 @@ interface SubagentTarget {
   readonly agentsDir: string;
   readonly skillKind: InstallKind;
   readonly agentKind: InstallKind;
-  readonly skillText: (kind: 'flow' | 'skill', name: string, text: string, file: string) => string;
+  readonly skillText: (kind: 'flow' | 'skill', name: string, text: string, file: string, flows?: FlowSelect) => string;
   readonly agentText: (name: string, text: string, file: string) => string;
   readonly stepText: (text: string, file: string) => string;
 }
@@ -146,10 +147,10 @@ const SUBAGENT_TARGETS: readonly SubagentTarget[] = [
 ];
 
 /** Files of one skill of a subagent target: SKILL.md generated, a stack skill's other files copied. */
-async function targetSkillFiles(t: SubagentTarget, contentRoot: string, source: string, target: string, kind: 'flow' | 'skill'): Promise<SetFile[]> {
+async function targetSkillFiles(t: SubagentTarget, contentRoot: string, source: string, target: string, kind: 'flow' | 'skill', flows?: FlowSelect): Promise<SetFile[]> {
   const name = path.posix.basename(target);
   const skillMd = kind === 'skill' ? abs(source, 'SKILL.md') : source;
-  const files: SetFile[] = [textFile(`${target}/SKILL.md`, t.skillText(kind, name, await readFile(skillMd, 'utf8'), posix(contentRoot, skillMd)))];
+  const files: SetFile[] = [textFile(`${target}/SKILL.md`, t.skillText(kind, name, await readFile(skillMd, 'utf8'), posix(contentRoot, skillMd), flows))];
   if (kind === 'skill') {
     for (const rel of await filesUnder(source)) {
       if (rel === 'SKILL.md') continue;
@@ -169,6 +170,7 @@ export async function computeInstallSet(
   extraSkills: readonly string[] = [],
   commands?: Commands,
   flowTools = false,
+  flows?: FlowSelect,
 ): Promise<InstallSet> {
   const project = await readProject(dir, name);
   await readPubspec(dir, name); // an invalid pubspec.yaml stops the install (INVALID_MANIFEST)
@@ -218,7 +220,7 @@ export async function computeInstallSet(
     for (const { item, from } of codexItems(claudeItems)) {
       const target = `${st.skillsDir}/${path.posix.basename(item.target)}`;
       items.push({ source: item.source, target, kind: st.skillKind });
-      files.push(...(await targetSkillFiles(st, contentRoot, item.source, target, from === 'flow' ? 'flow' : 'skill')));
+      files.push(...(await targetSkillFiles(st, contentRoot, item.source, target, from === 'flow' ? 'flow' : 'skill', flows)));
     }
     for (const i of claudeItems) {
       if (i.kind !== 'agent') continue;
@@ -245,7 +247,7 @@ export async function computeInstallSet(
   if (agents.includes('codex')) {
     for (const { item, from } of codexItems(claudeItems)) {
       items.push(item);
-      files.push(...(await codexSkillFiles(contentRoot, item, from)));
+      files.push(...(await codexSkillFiles(contentRoot, item, from, flows)));
     }
     if (flowTools) {
       // flow editions: the developer and the tester are custom agents (TOML), not step files

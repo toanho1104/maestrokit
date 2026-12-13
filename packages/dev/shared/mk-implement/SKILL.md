@@ -3,15 +3,19 @@ name: mk-implement
 description: Step 4 of /mk-feat and /mk-fix (and their fix rounds) — code the approved plan task by task until mk-tester's tests pass, with self-review and fresh evidence; never touch tests.
 kind: role
 tier: 1
-version: 1.9.0
+version: 1.9.1
 ---
 
 # mk-implement
+
+"The developer" is the human; "you" are the main agent in the Developer role.
 
 In `/mk-fix` the tasks, files and risks come from `bug.md` `## Fix` and `## Risks` (no `plan.md`); stay inside them.
 
 ## Before the first task
 Read the stack's core skills once: every installed skill not prefixed `mk-` whose name ends in `-core` → `<name>/SKILL.md` in the skills folder of the agent you run in (`.claude/skills/`, `.agents/skills/` or `.cursor/skills/`) (not the testing skill `*-testing` — the tester's). Their rules and Quick checks apply to every task.
+
+No `test-report.md` (a fast flow): the ACs come from the requirements (`/mk-fix`: `bug.md`) or the plan; run `npx maestrokit verify` and the existing tests.
 
 ## Per task (in plan order)
 1. Read the task, the interfaces in `plan.md` (and its `## UI` when present) and the tests that cover its AC (`test-report.md` §Written maps AC → test; read test names first, whole tests only when they fail). Read only the code files the task names.

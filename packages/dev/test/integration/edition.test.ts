@@ -32,7 +32,7 @@ vi.mock('@clack/prompts', async (importOriginal) => {
   return { ...real, multiselect: prompts.multiselect };
 });
 
-const MAESTROKIT: Edition = { name: 'maestrokit', startCommand: 'mk-feat', learnCommand: 'mk-learn', agents: ['claude', 'codex', 'antigravity', 'cursor'], flowTools: false };
+const MAESTROKIT: Edition = { name: 'maestrokit', startCommand: 'mk-feat', learnCommand: 'mk-learn', agents: ['claude', 'codex', 'antigravity', 'cursor'], flowTools: false, flows: { tester: ['mk-feat', 'mk-fix'], rules: ['mk-feat-fast', 'mk-fix-fast'] } };
 const SAMPLE: Edition = { name: 'mk-sample', startCommand: 'mk-go', learnCommand: 'mk-study', agents: ['claude'], flowTools: false };
 /** The test edition with every agent, for the cases that install Codex, Antigravity or Cursor. */
 const SAMPLE_ALL: Edition = { ...SAMPLE, agents: ['claude', 'codex', 'antigravity', 'cursor'] };

@@ -25,6 +25,17 @@ export interface CodeMap {
 const SHA_LENGTH = 12;
 const DEFAULT_GLOBS = ['**/*.{ts,tsx,js,jsx}'];
 const IGNORE = ['**/node_modules/**', 'ios/**', 'android/**', 'dist/**', 'build/**'];
+const MANIFESTS = ['**/package.json', '**/pubspec.yaml'];
+const PACKAGE_DIRS = ['ios', 'android', 'dist', 'build'];
+
+/** `IGNORE` plus ios, android, dist and build next to every package manifest (`package.json`, `pubspec.yaml`) at any depth. */
+async function ignoreGlobs(cwd: string): Promise<string[]> {
+  const roots = new Set(
+    (await glob(MANIFESTS, { cwd, ignore: ['**/node_modules/**'], onlyFiles: true, dot: false })).map((f) => path.posix.dirname(f)),
+  );
+  roots.delete('.');
+  return [...IGNORE, ...[...roots].sort().flatMap((r) => PACKAGE_DIRS.map((d) => `${r}/${d}/**`))];
+}
 
 /** pubspec `name` when it is a string; missing or invalid pubspec → null. */
 async function dartPackageName(cwd: string, name: string): Promise<string | null> {
@@ -75,7 +86,7 @@ async function previous(file: string): Promise<CodeMap | null> {
 
 /** Project-relative POSIX paths of the source files the map reads, sorted. */
 async function sourceFiles(cwd: string, reader: { readonly extensions: readonly string[]; readonly defaultGlobs?: readonly string[] }): Promise<string[]> {
-  return (await glob([...(reader.defaultGlobs ?? DEFAULT_GLOBS)], { cwd, ignore: IGNORE, onlyFiles: true, dot: false }))
+  return (await glob([...(reader.defaultGlobs ?? DEFAULT_GLOBS)], { cwd, ignore: await ignoreGlobs(cwd), onlyFiles: true, dot: false }))
     .filter((f) => reader.extensions.includes(path.posix.extname(f)))
     .sort();
 }
@@ -121,6 +132,36 @@ export function topImported(map: CodeMap, n: number): { file: string; importers:
     .slice(0, n);
 }
 
+/** How imports resolve in this project: tsconfig paths, or the Dart package name. */
+async function resolveContext(cwd: string, name: string, reader: { readonly extensions: readonly string[] }): Promise<{ ctx: ResolveContext; warning: string | undefined }> {
+  const tsconfig = await tsconfigPaths(cwd);
+  const dart = reader.extensions.includes('.dart');
+  const ctx: ResolveContext = {
+    projectDir: cwd,
+    paths: tsconfig.paths,
+    baseUrl: tsconfig.baseUrl,
+    ...(dart ? { dartPackage: await dartPackageName(cwd, name) } : {}),
+  };
+  return { ctx, warning: tsconfig.warning };
+}
+
+/** The project files each of `files` imports (resolved), read from those files only; nothing is written. A file that cannot be read has no imports. */
+export async function importsOfFiles(cwd: string, name: string, files: readonly string[]): Promise<Map<string, string[]>> {
+  const reader = await loadReader(cwd);
+  const { ctx } = await resolveContext(cwd, name, reader);
+  const out = new Map<string, string[]>();
+  for (const file of files) {
+    if (!reader.extensions.includes(path.posix.extname(file))) continue;
+    try {
+      const facts = reader.read(file, await readFile(path.join(cwd, ...file.split('/')), 'utf8'));
+      out.set(file, facts.imports.flatMap((i) => resolveImport(file, i.specifier, ctx) ?? []));
+    } catch {
+      out.set(file, []);
+    }
+  }
+  return out;
+}
+
 /** Reads the project's source files into `<knowledge>/map/files.json`, re-reading only changed files. */
 export async function buildMap(o: {
   cwd: string;
@@ -134,14 +175,7 @@ export async function buildMap(o: {
   const out = mapPath(o.cwd, o.knowledgeDir);
   const old = await previous(out);
   const oldByPath = new Map((old?.reader === reader.id ? old.files : []).map((f) => [f.path, f]));
-  const tsconfig = await tsconfigPaths(o.cwd);
-  const dart = reader.extensions.includes('.dart');
-  const ctx: ResolveContext = {
-    projectDir: o.cwd,
-    paths: tsconfig.paths,
-    baseUrl: tsconfig.baseUrl,
-    ...(dart ? { dartPackage: await dartPackageName(o.cwd, o.name) } : {}),
-  };
+  const { ctx, warning } = await resolveContext(o.cwd, o.name, reader);
 
   let reRead = 0;
   const entries: MapEntry[] = [];
@@ -162,14 +196,14 @@ export async function buildMap(o: {
   }
   const map: CodeMap = { version: 2, reader: reader.id, files: entries };
   const text = `${JSON.stringify(map, null, 2)}\n`;
-  if (o.readOnly === true) return { map, reRead, warnings: tsconfig.warning === undefined ? [] : [tsconfig.warning], mdWritten: 0, mdDeleted: 0 };
+  if (o.readOnly === true) return { map, reRead, warnings: warning === undefined ? [] : [warning], mdWritten: 0, mdDeleted: 0 };
   const before = await readFile(out, 'utf8').catch(() => null);
   if (before !== text) {
     await writeFileAtomic(out, text);
   }
   // the md code map is rendered from the map in memory; only changed md files are written
   const md = await writeCodeMapMd(codeMapDir(o.cwd, o.knowledgeDir), renderFolders(map, o.name));
-  return { map, reRead, warnings: tsconfig.warning === undefined ? [] : [tsconfig.warning], mdWritten: md.written, mdDeleted: md.deleted };
+  return { map, reRead, warnings: warning === undefined ? [] : [warning], mdWritten: md.written, mdDeleted: md.deleted };
 }
 
 /** Where `name` is exported and which files import it, one level of re-export followed. */

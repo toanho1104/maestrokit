@@ -1,9 +1,9 @@
 ---
 name: rn-testing
-description: How to write React Native tests with Jest + React Native Testing Library (queries, user events, async, mocks, traceability). Used by mk-tester to write and check tests; the main agent reads it to understand them.
+description: How to write React Native tests with Jest + React Native Testing Library (queries, user events, async, mocks, traceability). Used by mk-tester to write and check tests; mk-tester reads it, not the main agent.
 kind: core
 tier: 2
-version: 1.2.1
+version: 1.2.2
 detect:
   - { manifest: package.json, dependency: react-native }
 frameworks: [react-native]

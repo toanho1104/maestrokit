@@ -108,7 +108,7 @@ export async function runUpdate(o: UpdateOptions): Promise<UpdateSummary> {
   // (`mk-` folders are flows or old step skills, never stack skills)
   const placed = record.files.map((f) => SKILL_DIR.exec(f.path)?.[1]).filter((n): n is string => n !== undefined && !n.startsWith('mk-'));
   const skills = [...new Set([...(record.skills ?? []), ...placed, ...(o.addSkills ?? [])])].sort();
-  const set = await computeInstallSet(dir, o.contentRoot ?? o.pkg.root, name, agents, skills, undefined, o.pkg.edition.flowTools);
+  const set = await computeInstallSet(dir, o.contentRoot ?? o.pkg.root, name, agents, skills, undefined, o.pkg.edition.flowTools, o.pkg.edition.flows);
   const shipped = new Set(set.items.map((i) => path.posix.basename(i.target)));
   const keptSkills = skills.filter((skill) => shipped.has(skill));
   const recorded = new Map(record.files.map((f) => [f.path, f]));

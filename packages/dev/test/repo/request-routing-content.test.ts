@@ -161,10 +161,10 @@ describe('/mk-feat with no description (BR5)', () => {
 });
 
 describe('questions in rounds (BR6)', () => {
-  it.each([MK_CLARIFY, MK_DEBUG])('AC5: %s asks ≤ 5 per round, ≤ 17 in total, each with a recommendation and a default', async (rel) => {
+  it.each([MK_CLARIFY, MK_DEBUG])('AC5: %s asks ≤ 5 per round with no total cap, each with a recommendation and a default', async (rel) => {
     const body = bodyOf(await read(rel));
     expect(lineWith(body, /≤ ?5/, /round/i), '≤ 5 per round').toBeDefined();
-    expect(lineWith(body, /≤ ?17/, /total/i), '≤ 17 in total').toBeDefined();
+    expect(body, 'no total cap').not.toMatch(/≤ ?17|\b17\b[^.\n]*total|total[^.\n]*\b17\b/);
     expect(lineWith(body, /round/i, /recommend/i, /default/i), 'recommendation and default').toBeDefined();
   });
 

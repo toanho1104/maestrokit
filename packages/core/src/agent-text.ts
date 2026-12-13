@@ -8,9 +8,43 @@ export interface AgentLayout {
   readonly agentsDir: string;
 }
 
+/** The three parts of a flow block: the pointer to the flow rules, the mk-tester start, and the `/clear` note. */
+export interface FlowBlockParts {
+  readonly rules: string;
+  readonly tester: string;
+  readonly clear: string;
+}
+
+/** The whole block, as every flow skill with a tester carried it. */
+export function joinFlowBlock(p: FlowBlockParts): string {
+  return [p.rules, p.tester, p.clear, ''].join('\n');
+}
+
+/** Which flows (by name) start a tester and which read the flow rules; the edition decides, the engine holds no name. */
+export interface FlowSelect {
+  readonly tester: readonly string[];
+  readonly rules: readonly string[];
+}
+
+/**
+ * The block a flow skill starts with, by flow name: a tester flow gets all three parts; a flow in `rules` the rules
+ * pointer and the `/clear` note (no tester); any other flow only the `/clear` note, and only when its text mentions
+ * `/clear`. Without `flows` every flow gets all three parts. Empty string = no block.
+ */
+export function flowBlockFor(name: string, parts: FlowBlockParts, body: string, flows?: FlowSelect): string {
+  if (flows === undefined || flows.tester.includes(name)) return joinFlowBlock(parts);
+  if (flows.rules.includes(name)) return [parts.rules, parts.clear, ''].join('\n');
+  return body.includes('/clear') ? [parts.clear, ''].join('\n') : '';
+}
+
+/** Drops the sentence that tells Claude Code when it loads its rules file; other agents read the rules by the block instead. */
+export function dropRuleLoading(text: string): string {
+  return text.replace(/ ?The flow rules in `[^`]*` load when the flow touches `[^`]*`; they apply until this flow ends\./g, '');
+}
+
 /** Paths and the conventions file of the Claude Code text → an agent layout; `/mk-x` commands stay. */
 export function rewriteForLayout(text: string, layout: AgentLayout): string {
-  return text
+  return dropRuleLoading(text)
     .replace(/\.claude\/commands\/(mk-[a-z0-9-]+)\.md/g, (_m, name: string) => `${layout.skillsDir}/${name}/SKILL.md`)
     .replace(/\.claude\/agents\/(mk-[a-z0-9-]+)\.md/g, (_m, name: string) => `${layout.agentsDir}/${name}.md`)
     // the flow rules are a step file, read by every flow skill

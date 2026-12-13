@@ -2,7 +2,7 @@ export interface StatusInfo {
   readonly base: string | null;
   /** the `Started: <ISO 8601>` line, as written */
   readonly started: string | null;
-  /** a `| C5 … |` row whose last cell is not `done` */
+  /** a `| C5 … |` row whose last cell is not `done`, `stopped` or `skipped` */
   readonly openC5: boolean;
   readonly decisionsAtStart: string[];
   /** the reason of a `Notes: none — <reason>` line */
@@ -21,7 +21,7 @@ export function parseStatus(text: string): StatusInfo {
   const openC5 = text.split(/\r?\n/).some((line) => {
     if (!/^\|\s*C5\b/.test(line)) return false;
     const cells = line.trim().replace(/^\||\|$/g, '').split('|');
-    return !/^done\b/i.test((cells.at(-1) ?? '').trim());
+    return !/^(done|stopped|skipped)\b/i.test((cells.at(-1) ?? '').trim());
   });
   return { base, started, openC5, decisionsAtStart: ids.split(/[,\s]+/).filter((s) => s !== ''), notesNone, knowledgeNone };
 }

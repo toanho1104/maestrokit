@@ -14,4 +14,6 @@ export interface Edition {
   readonly flowTools: boolean;
   /** init runs `git init` in a folder without git (one line says so) instead of refusing it; absent = off */
   readonly gitInit?: boolean;
+  /** flows (by name) that start mk-tester, and flows that read the flow rules; other agents' flow blocks follow it. Absent = every flow gets the whole block */
+  readonly flows?: { readonly tester: readonly string[]; readonly rules: readonly string[] };
 }

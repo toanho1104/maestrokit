@@ -22,6 +22,16 @@ const section = (t: string, heading: RegExp): string => {
   return parts.find((p) => heading.test(p.split('\n')[0] ?? '')) ?? '';
 };
 const BASE_VERSION = '1.4.0';
+// The go and tester details may sit in the references next to mk-assist (a missing file reads as '').
+const assistText = async (): Promise<string> => {
+  const dir = path.join(VIBE_ROOT, 'shared', 'mk-assist');
+  const parts = [await read(ASSIST)];
+  for (const n of ['asking.md', 'layouts.md', 'chain.md']) {
+    const f = path.join(dir, 'references', n);
+    if (existsSync(f)) parts.push(await read(f));
+  }
+  return parts.join('\n');
+};
 
 describe.skipIf(!HAS_VIBE)('mk-assist: phase list and fast run (vibe)', () => {
   it('AC1: a progress-list section: task list, phases, who works, one in progress, status.md, updated after a user message, none for tester on a fast run', async () => {
@@ -39,28 +49,28 @@ describe.skipIf(!HAS_VIBE)('mk-assist: phase list and fast run (vibe)', () => {
     expect(s).toMatch(/fast[^.\n]*(no|without|skip|omit)[^.\n]*tester|no tester[^.\n]*phase|tester[^.\n]*(left out|omit|skip|not listed)/i);
   });
 
-  it('AC2: the go section offers two go phrases (full and fast) and the assistant pick with a reason', async () => {
-    const s = section(await read(ASSIST), /^## Go\b/);
+  it('AC2: the go section: one ready part runs, several → ask once (all in plan order, or which), then ask once whether the tester joins', async () => {
+    const t = await assistText();
+    const s = section(t, /^## Go\b/);
     expect(s).not.toBe('');
-    expect(s).toMatch(/two/i);
     expect(s).toMatch(/phrase/i);
-    expect(s).toMatch(/full run/i);
-    expect(s).toMatch(/fast run/i);
     expect(s).toMatch(/tester/i);
-    expect(s).toMatch(/pick|recommend|choice|choose/i);
-    expect(s).toMatch(/reason|why/i);
+    expect(s).toMatch(/ask once|once/i);
+    expect(s).toMatch(/several/i);
+    expect(s).toMatch(/plan order/i);
     expect(s).toMatch(/chat language|user's language/i);
+    expect(s).not.toMatch(/two go phrases/i);
   });
 
-  it('AC3: the full run is always used for the first app, money, login, stored data and bug fixes', async () => {
-    const t = await read(ASSIST);
-    const idx = t.search(/always/i);
-    expect(idx, 'the word "always"').toBeGreaterThanOrEqual(0);
-    expect(t).toMatch(/always[^\n]*(full run|tester)|(full run|tester)[^\n]*always/i);
-    for (const re of [/create the app/i, /payment|money/i, /login|account/i, /stored|user data|data/i, /bug/i]) expect(t, String(re)).toMatch(re);
-    // the always-full list sits in one place: find a line that carries several of the terms
+  it('AC3: the tester is never forced; for the first app, money, login, stored data and bug fixes it is always recommended with a reason', async () => {
+    const t = await assistText();
+    expect(t).not.toMatch(/always the full run/i);
+    expect(t).not.toMatch(/keep the tester/i);
+    for (const re of [/create the app|first app/i, /payment|money/i, /login|account/i, /stored|user data|data/i, /bug/i]) expect(t, String(re)).toMatch(re);
     const line = t.split('\n').find((l) => /payment|money/i.test(l) && /login|account/i.test(l) && /bug/i.test(l));
     expect(line, 'one list line with payments, login and bug fixes').toBeDefined();
+    expect(line).toMatch(/recommend/i);
+    expect(line).toMatch(/reason/i);
     expect(line).toMatch(/create the app|first/i);
     expect(line).toMatch(/stored|data/i);
   });
@@ -110,13 +120,14 @@ describe.skipIf(!HAS_VIBE)('mk-assist: phase list and fast run (vibe)', () => {
     expect(r.exitCode, String(r.stderr).slice(-300)).toBe(0);
   });
 
-  it('AC7: README "What happens in a part" offers a fast run without the tester and the parts that always get tests; Quick fixes stays', async () => {
+  it('AC7: README "What happens in a part" offers a run without the tester and recommends tests for the risky parts; Quick fixes stays', async () => {
     const t = await read(path.join(VIBE_ROOT, 'README.md'));
     const s = section(t, /What happens in a part/);
     expect(s).not.toBe('');
     expect(s).toMatch(/fast run/i);
     expect(s).toMatch(/without the tester|no tester|skips? the tester/i);
-    expect(s).toMatch(/always/i);
+    expect(s).toMatch(/recommend/i);
+    expect(s).not.toMatch(/always get the full run|always the full run/i);
     for (const re of [/payment|money/i, /login|account/i, /bug/i]) expect(s, String(re)).toMatch(re);
     const q = section(t, /Quick fixes/);
     expect(q).toMatch(/skips the spec and the tester/i);

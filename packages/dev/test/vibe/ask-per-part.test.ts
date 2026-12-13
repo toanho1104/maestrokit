@@ -9,6 +9,10 @@ import { HAS_VIBE } from './helpers.js';
 const read = async (p: string): Promise<string> => (await readFile(p, 'utf8')).replace(/\r\n/g, '\n');
 const ASSIST = repoPath('packages/vibe/shared/mk-assist/SKILL.md');
 const NOTES = repoPath('packages/vibe/shared/mk-notes/SKILL.md');
+// The asking details moved out of mk-assist into references (asking, layouts, chain); a missing file reads as ''.
+const REF = (n: string): string => repoPath(`packages/vibe/shared/mk-assist/references/${n}`);
+const readOr = async (p: string): Promise<string> => (existsSync(p) ? read(p) : '');
+const askText = async (): Promise<string> => [await read(ASSIST), await readOr(REF('asking.md')), await readOr(REF('layouts.md')), await readOr(REF('chain.md'))].join('\n');
 const frontmatter = (t: string): string => /^---\n([\s\S]*?)\n---/.exec(t)?.[1] ?? '';
 const version = (t: string): string => /^version:\s*(\S+)/m.exec(frontmatter(t))?.[1] ?? '0.0.0';
 const atLeast = (v: string, min: string): boolean => {
@@ -17,12 +21,11 @@ const atLeast = (v: string, min: string): boolean => {
   for (let i = 0; i < 3; i++) if ((a[i] ?? 0) !== (b[i] ?? 0)) return (a[i] ?? 0) > (b[i] ?? 0);
   return true;
 };
-const ready = (t: string): string => t.split(/^(?=## )/m).find((p) => /^## Ready test/.test(p)) ?? '';
 
 describe.skipIf(!HAS_VIBE)('mk-assist: questions per round and per part (vibe)', () => {
   it('AC1: the old 3-question rounds, 5 rounds / 15 questions and "take the recommendation" cap are gone from every vibe file', async () => {
-    for (const f of [ASSIST, NOTES]) {
-      const t = await read(f);
+    for (const f of [ASSIST, NOTES, REF('asking.md')]) {
+      const t = await readOr(f);
       expect(t, f).not.toMatch(/(≤ ?3|at most 3|up to 3) questions/i);
       expect(t, f).not.toMatch(/5 rounds|five rounds|15 questions/i);
       expect(t, f).not.toMatch(/After the last round take the recommendation/i);
@@ -30,31 +33,30 @@ describe.skipIf(!HAS_VIBE)('mk-assist: questions per round and per part (vibe)',
   });
 
   it('AC2: after 3 rounds the assistant says how many points remain and keeps asking until the ready test passes', async () => {
-    const s = ready(await read(ASSIST));
+    const s = await askText();
     expect(s).toMatch(/(how many|number of)[^.\n]*(point|question)[^.\n]*(remain|left|still)|(remain|left|still)[^.\n]*how many/i);
     expect(s).toMatch(/(keep|continue)[^.\n]*ask|ask[^.\n]*(until|keep)/i);
     expect(s).toMatch(/until[^.\n]*(ready test|passes|clear)/i);
   });
 
   it('AC3: before the first round every unclear point is listed, numbered, in one short list; each round opens with what remains', async () => {
-    const s = ready(await read(ASSIST));
+    const s = await askText();
     expect(s).toMatch(/(list|lists)[^.\n]*(every|all|each)[^.\n]*(unclear|open)[^.\n]*point|(every|all)[^.\n]*(unclear|open) points?[^.\n]*list/i);
     expect(s).toMatch(/numbered/i);
     expect(s).toMatch(/before the first round|first round/i);
     expect(s).toMatch(/(each|every|next) round[^.\n]*(open|start|begin)[^.\n]*(remain|left)/i);
   });
 
-  it('AC4: (assumed) only for technical choices the user never sees; what the user sees or does must be asked', async () => {
-    const s = ready(await read(ASSIST));
-    expect(s).toMatch(/\(assumed\)/);
-    expect(s).toMatch(/(naming|structure|library)/i);
-    expect(s).toMatch(/(user|they)[^.\n]*(never see|does not see|do not see|sees or does|sees)|what the user (sees|does)/i);
-    expect(s).toMatch(/(must|always|only)[^.\n]*ask|ask[^.\n]*(must|always)/i);
-    expect(s).not.toMatch(/take the one you recommend, mark it `\(assumed\)`\.\s*$/m);
+  it('AC4: (assumed) names what the assistant chose; the user is asked only about what is costly to undo or changes the scope', async () => {
+    const s = await askText();
+    expect(s).toMatch(/\(assumed\)|named as chosen|chosen for you/i);
+    expect(s).toMatch(/(naming|name|structure|librar)/i);
+    expect(s).toMatch(/costly to undo|hard to undo|changes the scope|scope/i);
+    expect(s).not.toMatch(/whatever the user sees or does[^\n]*must be asked/i);
   });
 
   it('AC5: a plan row holds only what the user said; each draft row names how many points are still unclear', async () => {
-    const t = await read(ASSIST);
+    const t = await askText();
     expect(t).toMatch(/(plan row|row)[^.\n]*(only|nothing but)[^.\n]*(user (said|answered|gave)|said or answered)|(only|nothing but)[^.\n]*(user (said|answered|gave)|said or answered)[^.\n]*row/i);
     expect(t).toMatch(/no guess/i);
     expect(t).toMatch(/draft[^.\n]*(how many|number of|count)[^.\n]*(unclear|point|question)|(how many|number of)[^.\n]*points?[^.\n]*draft/i);
@@ -62,14 +64,14 @@ describe.skipIf(!HAS_VIBE)('mk-assist: questions per round and per part (vibe)',
   });
 
   it('AC6: a draft part becomes ready and gets a spec only after its own question rounds; also at a go for the next part', async () => {
-    const t = await read(ASSIST);
+    const t = await askText();
     expect(t).toMatch(/draft[^.\n]*(ready|spec)[^.\n]*(only after|after its own|its own)[^.\n]*(round|question)|(its own|own)[^.\n]*(question )?rounds?[^.\n]*(draft|ready|spec)/i);
     expect(t).toMatch(/next part/i);
     expect(t).toMatch(/(next part)[^.\n]*(own|ask|round|draft)|(own|ask|round|draft)[^.\n]*(next part)/i);
   });
 
   it('AC7: the plan summary says which part was fully asked about and that the other parts are asked about before they start', async () => {
-    const t = await read(ASSIST);
+    const t = await askText();
     expect(t).toMatch(/summary[^.\n]*(which part|the part)[^.\n]*(asked|clear)|(which part|the part)[^.\n]*(fully )?asked about/i);
     expect(t).toMatch(/other parts[^.\n]*(asked|ask)[^.\n]*before|before they start/i);
   });
@@ -84,15 +86,15 @@ describe.skipIf(!HAS_VIBE)('mk-notes plan table: unclear points on a draft row',
 });
 
 describe.skipIf(!HAS_VIBE)('size, versions, changeset', () => {
-  it('AC9: mk-assist stays within 85 lines and is at most 9543 bytes; versions bumped; mk-notes bumped', async () => {
+  it('AC9: mk-assist stays within 85 lines and is at most 9400 bytes; versions bumped; mk-notes bumped', async () => {
     const t = await read(ASSIST);
     expect(t.replace(/\n$/, '').split('\n').length).toBeLessThanOrEqual(85);
-    // 8843 bytes before this change + 700; a fixed cap, so no git history is needed (a clone may hold one branch only).
+    // A fixed cap (the details live in references/), so no git history is needed (a clone may hold one branch only).
     const size = Buffer.byteLength(t, 'utf8');
-    expect(size, `${size} bytes`).toBeLessThanOrEqual(9543);
-    expect(atLeast(version(t), '1.7.2'), version(t)).toBe(true);
-    // mk-notes is changed for AC8, so its version moves above 1.0.0.
-    expect(atLeast(version(await read(NOTES)), '1.0.1'), version(await read(NOTES))).toBe(true);
+    expect(size, `${size} bytes`).toBeLessThanOrEqual(9400);
+    expect(atLeast(version(t), '1.7.3'), version(t)).toBe(true);
+    // mk-notes gains the `stopped` plan state, so its version moves again.
+    expect(atLeast(version(await read(NOTES)), '1.0.2'), version(await read(NOTES))).toBe(true);
   });
 
   it('AC9: npm run check:skills reports no problems', async () => {

@@ -29,6 +29,7 @@ async function collect(cwd: string): Promise<LookupFile[]> {
     ['decisions', `${ROOT}/decisions.md`],
     ['knowledge', `${ROOT}/knowledge/index.md`],
     ...(await mdIn(path.join(cwd, ROOT, 'knowledge', 'modules'))).map((f): [LookupSource, string] => ['knowledge', `${ROOT}/knowledge/modules/${f}`]),
+    ...(await mdIn(path.join(cwd, ROOT, 'knowledge', 'areas'))).map((f): [LookupSource, string] => ['knowledge', `${ROOT}/knowledge/areas/${f}`]),
   ];
   const files: LookupFile[] = [];
   for (const [source, file] of wanted) {

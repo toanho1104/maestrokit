@@ -3,6 +3,7 @@ import { readdir, readFile } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
+import { stripCodexNotes } from '@maestrokit/core/codex.js';
 import * as installSet from '@maestrokit/core/install-set.js';
 import { bodyOf, CODEX_STEP_FILES, COMMAND_REF, expectedCodexSkills, flowNames, initAgents } from '../helpers/codex.js';
 import { sourceSkill } from '../helpers/content.js';
@@ -54,7 +55,7 @@ async function expectedStepFiles(): Promise<string[]> {
   return out.sort();
 }
 /** Step files whose source holds a Codex note: written without it when Codex is not installed. */
-const CODEX_NOTED: readonly string[] = ['mk-clarify/SKILL.md', 'mk-debug/SKILL.md'];
+const CODEX_NOTED: readonly string[] = ['mk-clarify/SKILL.md', 'mk-debug/SKILL.md', 'mk-doc/SKILL.md'];
 const STEP_PATH_OF = /\.agents\/skills\/mk-(clarify|plan|implement|knowledge|debug|test)\b/;
 
 describe('init (Claude Code) puts the step skills in .maestrokit/steps/ (BR1, BR4, AC1)', () => {
@@ -67,9 +68,14 @@ describe('init (Claude Code) puts the step skills in .maestrokit/steps/ (BR1, BR
     for (const name of STEP_SKILLS) {
       const src = await sourceSkill(name);
       for (const rel of src.files) {
-        if (CODEX_NOTED.includes(`${name}/${rel}`)) continue;
         const installed = await readFile(abs(s.projectDir, `${STEPS_REL}/${name}/${rel}`));
-        expect(installed.equals(await readFile(abs(REPO_ROOT, `${src.dir}/${rel}`))), `${name}/${rel}`).toBe(true);
+        const source = await readFile(abs(REPO_ROOT, `${src.dir}/${rel}`));
+        if (CODEX_NOTED.includes(`${name}/${rel}`)) {
+          // Changed for the Codex form of the learn command in mk-doc: the source keeps its Codex notes, the install strips them.
+          expect(installed.toString('utf8'), `${name}/${rel}`).toBe(stripCodexNotes(source.toString('utf8')));
+          continue;
+        }
+        expect(installed.equals(source), `${name}/${rel}`).toBe(true);
       }
     }
     expect(await stepTree(s.projectDir)).toContain('mk-plan/references/structure-first.md');
@@ -179,14 +185,23 @@ describe('init --agent codex: flows and stack skills only; mk-rules / mk-tester 
     expect(await text(s.projectDir, CODEX_STEP_FILES[1])).toContain(`${STEPS_REL}/mk-test/SKILL.md`);
   });
 
-  it('AC2: each flow block reads .maestrokit/steps/mk-rules.md and starts the tester from .maestrokit/steps/mk-tester.md', async () => {
+  // Changed for the install by flow name: the tester preamble only on mk-feat and mk-fix, the rules pointer on those and their -fast forms.
+  it('AC2: the flow block reads .maestrokit/steps/mk-rules.md and starts the tester by flow name; mk-doc and the learn flows get neither', async () => {
     const s = await project('bare');
     await initAgents(s.projectDir, ['codex']);
-    for (const flow of await flowNames()) {
+    const TESTER = ['mk-feat', 'mk-fix'];
+    const POINTER_ONLY = ['mk-feat-fast', 'mk-fix-fast'];
+    const flows = await flowNames();
+    for (const f of [...TESTER, ...POINTER_ONLY, 'mk-doc']) expect(flows, f).toContain(f);
+    for (const flow of flows) {
       const body = bodyOf(await text(s.projectDir, `.agents/skills/${flow}/SKILL.md`));
-      const block = body.slice(0, body.indexOf('Input:'));
-      expect(block, flow).toContain('read `.maestrokit/steps/mk-rules.md`');
-      expect(block, flow).toContain('You are mk-tester: read `.maestrokit/steps/mk-tester.md`');
+      const cut = body.indexOf('Input:');
+      const block = cut === -1 ? body : body.slice(0, cut);
+      const pointer = TESTER.includes(flow) || POINTER_ONLY.includes(flow);
+      if (pointer) expect(block, flow).toContain('read `.maestrokit/steps/mk-rules.md`');
+      else expect(body, flow).not.toContain('.maestrokit/steps/mk-rules.md');
+      if (TESTER.includes(flow)) expect(block, flow).toContain('You are mk-tester: read `.maestrokit/steps/mk-tester.md`');
+      else expect(body, flow).not.toContain('You are mk-tester');
       expect(block, flow).not.toContain('.agents/skills/mk-rules');
       expect(block, flow).not.toContain('.agents/skills/mk-tester');
     }
@@ -231,6 +246,12 @@ describe('installed Codex text names step files by .maestrokit/steps/ (BR3, AC3)
     const b = await project('bare');
     await initAgents(a.projectDir, ['claude']);
     await initAgents(b.projectDir, ['codex']);
+    // Files with Codex notes: the Codex install is the source, the Claude install is the same text without the notes.
+    for (const rel of CODEX_NOTED) {
+      const src = await readFile(abs(REPO_ROOT, `shared/${rel}`), 'utf8');
+      expect(await text(b.projectDir, `${STEPS_REL}/${rel}`), rel).toBe(src);
+      expect(await text(a.projectDir, `${STEPS_REL}/${rel}`), rel).toBe(stripCodexNotes(src));
+    }
     const files = (await expectedStepFiles()).filter((rel) => !CODEX_NOTED.includes(rel));
     expect(files.length).toBeGreaterThan(0);
     for (const rel of files) {

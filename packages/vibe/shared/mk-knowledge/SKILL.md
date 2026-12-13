@@ -3,7 +3,7 @@ name: mk-knowledge
 description: The knowledge tree in .maestrokit/knowledge/ — how to look things up in it, and how the assistant keeps it true for the modules a run touched (index, structure, module notes with sources and shas).
 kind: role
 tier: 1
-version: 1.1.0
+version: 1.2.0
 ---
 
 # mk-knowledge
@@ -11,9 +11,9 @@ version: 1.1.0
 The tree lives only on the user's machine (`.maestrokit/` is hidden from git) and grows a little with every run: only modules a run touched get notes.
 
 ## Files
-- `index.md` (≤ 60 lines): module → one-line purpose → feature keywords (the words a request would use) → entry path → note. Over 60 lines → split into `index.md` (areas + keywords) and `areas/<area>.md`.
-- `structure.md` (≤ 40 lines): placement map (kind of file → folder, naming), the test-setup answer and `Libraries:` (one answer per common problem, e.g. `forms: react-hook-form + zod`).
-- `design-system.md` (≤ 40 lines, only with screens): `Tokens:` (names, where defined), `Components:` (name → path → use), `Patterns:` (screen skeleton, forms, feedback).
+- `index.md` (≤ 60 lines): a table `| Module | Purpose | Keywords | Entry | Note |` — one-line purpose, feature keywords (the words a request would use), entry path; the Note column holds the link to the module note or to `code-map/<folder>.md`. Over 60 lines → split into `index.md` (areas + keywords) and `areas/<area>.md`.
+- `structure.md` (≤ 40 lines): placement map as a table `| Kind of file | Folder | Naming |` whose Folder cell holds backticked paths (`check-structure` reads that column), the test-setup answer and `Libraries:` (one answer per common problem, e.g. `forms: react-hook-form + zod`).
+- `design-system.md` (≤ 40 lines, only with screens; first written by learn-shallow as a draft, or by the first UI part's new mode): `Tokens:` (names, where defined), `Components:` (name → path → use), `Patterns:` (screen skeleton, forms, feedback).
 - `modules/<module>.md` (≤ 80 lines):
 ```
 # <module>

@@ -10,9 +10,14 @@ const USED_BY_SHOWN = 5;
 /** Folder of a project-relative POSIX file; `.` for root files. */
 const folderOf = (file: string): string => path.posix.dirname(file);
 
-/** md file name of a folder: `src/core/code` → `src-core-code.md`, root → `root.md`. */
+/**
+ * md file name of a folder: `src/core/code` → `src-core-code.md`, root → `root.md`. A folder with a `-` in any part
+ * escapes it (`src/user-profile` → `src-user%2Dprofile.md`, with `%` as `%25`), so `src/user/profile` never shares the name.
+ */
 export function mdName(folder: string): string {
-  return folder === '.' ? 'root.md' : `${folder.split('/').join('-')}.md`;
+  if (folder === '.') return 'root.md';
+  const parts = folder.includes('-') ? folder.split('/').map((p) => p.replace(/%/g, '%25').replace(/-/g, '%2D')) : folder.split('/');
+  return `${parts.join('-')}.md`;
 }
 
 /**

@@ -7,4 +7,5 @@ export const maestrokit: Edition = {
   learnCommand: 'mk-learn',
   agents: ['claude', 'codex', 'antigravity', 'cursor'],
   flowTools: false,
+  flows: { tester: ['mk-feat', 'mk-fix'], rules: ['mk-feat-fast', 'mk-fix-fast'] },
 };
