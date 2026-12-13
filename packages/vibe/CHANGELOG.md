@@ -1,5 +1,15 @@
 # maestrokit-vibe
 
+## 0.1.0-beta.7
+
+### Minor Changes
+
+- ff26526: Talk through several parts first, then run them all in one go. The assistant now asks only what is costly to undo and picks names, wording and colours itself, tells you what it chose, and uses fixed layouts for questions, plans, summaries and reports. Nothing is installed or created in your app until you say go. The tester is recommended for risky parts but never forced. A run of several parts is kept in a file, so you can resume after a break; a part that keeps failing is put back and the others go on, with its error in the final report.
+
+### Patch Changes
+
+- 5b44a6b: Clarify and debug now ask on until nothing blocks (no total cap on questions; a numbered list of open points and a count each round). The code map ignores `ios`, `android`, `dist` and `build` next to every package manifest, and folder map files can no longer share a name. `lookup` also searches the knowledge areas, and `stale` shows a file that a listed file imports and no note lists. Installs for Codex, Cursor and Antigravity add the tester text only to the flows that use a tester, drop a sentence about Claude Code rule loading, and hide stack skills from automatic use in Cursor. A non-interactive `init` names the suggested stack skills. Several wording fixes in the flow texts.
+
 ## 0.1.0-beta.6
 
 ### Patch Changes
