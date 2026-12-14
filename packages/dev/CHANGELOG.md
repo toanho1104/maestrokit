@@ -1,5 +1,11 @@
 # maestrokit
 
+## 0.1.0-beta.8
+
+### Patch Changes
+
+- 79b4dbc: The library choices table of the `rn-core` and `flutter-core` stack skills now also says where the vibe edition uses it. No change to the flows of this package.
+
 ## 0.1.0-beta.7
 
 ### Patch Changes

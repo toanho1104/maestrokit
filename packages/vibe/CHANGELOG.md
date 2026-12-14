@@ -1,5 +1,17 @@
 # maestrokit-vibe
 
+## 0.1.0-beta.8
+
+### Minor Changes
+
+- 175a284: Two new commands, `npx maestrokit-vibe log` and `npx maestrokit-vibe minutes`, keep the time of a run honest: the log lines and the resume after a break get their time from the clock, and the report's minutes leave the break out and say how often the run was interrupted. The assistant's main skill is now much smaller: the run, the spec template, the quick-fix path and going back are read from their own files only when needed, which saves tokens in every turn that only plans or asks.
+- 79b4dbc: The assistant now discusses ideas like a plain conversation: it gives several directions with what each gives and costs, pushes back, and moves to a plan only when you ask, announcing it in one line. A new app gets a foundation part (structure, navigation, data, design, test setup) designed from the whole feature list before the features, and costly choices such as web or phone, framework, data and sign-in come with 2–3 options and a recommendation. Any stack is allowed. Fixed answer layouts are looser: only the plan table, the spec summary and the report stay fixed.
+
+### Patch Changes
+
+- b99b8d9: A discussion now stays a discussion: the assistant no longer offers to start building, answers a wish like "it would be nice to also…" with one short question (keep discussing or make a plan), and gives 2–3 options with costs and a recommendation for hard-to-undo choices without dismissing an option you named. The first line when it moves to a plan is a plain notice. Time in a run comes from the clock, an interrupted run records `Resumed:` and its report leaves the break out, and a run keeps one "Knowledge notes" heading.
+- 63602d2: README: say plainly that Codex support is not confirmed yet, and that there is no command to type on Codex.
+
 ## 0.1.0-beta.7
 
 ### Minor Changes
