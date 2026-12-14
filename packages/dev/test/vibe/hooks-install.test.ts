@@ -6,7 +6,7 @@ import { exists, makeTempDir, removeDir, sha256Hex } from '../helpers/temp.js';
 import { git } from '../helpers/git.js';
 import { HAS_VIBE, readPkg, runDev, runVibe, VIBE_ROOT } from './helpers.js';
 import { flowProject } from './flow-tools-helpers.js';
-import { readFileSync } from 'node:fs';
+import { assistAll } from './assist-text.js';
 
 // AC1 + AC2: the built vibe CLI installs, updates and removes the hook script and its settings entries; the dev edition writes none.
 // AC7: the mk-assist skill names the step states the guard reads.
@@ -198,7 +198,7 @@ describe.skipIf(!HAS_VIBE)('AC1: the script ships in the package', () => {
 });
 
 describe('AC7: mk-assist names the step states', () => {
-  const text = (): string => readFileSync(path.join(VIBE_ROOT, 'shared', 'mk-assist', 'SKILL.md'), 'utf8');
+  const text = (): string => assistAll(); // the states may sit in references/run.md after the assist split
   it.skipIf(!HAS_VIBE)('AC7: mk-assist lists in-progress, done, waiting, blocked and paused', () => {
     const t = text();
     for (const state of ['in-progress', 'done', 'waiting', 'blocked', 'paused']) expect(t, state).toContain(`\`${state}\``);
@@ -207,7 +207,7 @@ describe('AC7: mk-assist names the step states', () => {
   it.skipIf(!HAS_VIBE)('AC7: the installed mk-assist step skill carries the states', async () => {
     const { s, env } = await project();
     await runVibe(['init', '--learn', 'skip'], s.projectDir, env);
-    const t = await readFile(path.join(s.projectDir, '.maestrokit', 'steps', 'mk-assist', 'SKILL.md'), 'utf8');
+    const t = assistAll(path.join(s.projectDir, '.maestrokit', 'steps', 'mk-assist'));
     for (const state of ['in-progress', 'waiting', 'blocked', 'paused']) expect(t, state).toContain(state);
   });
 

@@ -4,6 +4,7 @@ import path from 'node:path';
 import { execa } from 'execa';
 import { afterEach, describe, expect, it } from 'vitest';
 import { makeTempDir, removeDir } from '../helpers/temp.js';
+import { assistAll, assistSection } from './assist-text.js';
 import { DEV_ROOT, HAS_VIBE, packList, runDev, runVibe, VIBE_ROOT } from './helpers.js';
 
 // Empty folder to a first app: git init by init, the new-app step, a commit per part, "go back".
@@ -22,7 +23,6 @@ const at = (rel: string): string => path.join(VIBE_ROOT, ...rel.split('/'));
 const text = (rel: string): string => (existsSync(at(rel)) ? readFileSync(at(rel), 'utf8').replace(/\r\n/g, '\n') : '');
 const lineCount = (t: string): number => t.replace(/\n$/, '').split('\n').length;
 const STEP = 'shared/mk-new-app/SKILL.md';
-const ASSIST = 'shared/mk-assist/SKILL.md';
 
 describe.skipIf(!HAS_VIBE)('AC1: init in a folder without git', () => {
   it('AC1: vibe init runs git init (says so in one line), installs, makes no commit', async () => {
@@ -71,7 +71,7 @@ describe.skipIf(!HAS_VIBE)('AC2: the new-app step', () => {
     expect(t).toMatch(/create the app/i);
   });
 
-  it('AC2: Expo with the TypeScript template by default, Flutter only on request, command from the official docs', () => {
+  it('AC2: Expo with the TypeScript template, Flutter named, command from the official docs', () => {
     const t = text(STEP);
     expect(t).toMatch(/Expo/);
     expect(t).toMatch(/TypeScript/);
@@ -105,22 +105,22 @@ describe.skipIf(!HAS_VIBE)('AC2: the new-app step', () => {
 
 describe.skipIf(!HAS_VIBE)('AC3: assist names the new-app step and commits each part', () => {
   it('AC3: mk-assist names mk-new-app for an empty folder', () => {
-    const t = text(ASSIST);
+    const t = assistAll();
     expect(t).toContain('mk-new-app');
     expect(t).toMatch(/empty folder/i);
   });
 
   it('AC3: after close-check exits 0: skills add --suggested, then a commit of the part, in both the full run and the fast path', () => {
-    const t = text(ASSIST);
+    const t = assistAll();
     expect(t).toContain('npx maestrokit-vibe skills add --suggested');
     expect(t).toContain('git add -A');
     expect(t).toMatch(/close-check[\s\S]*skills add --suggested[\s\S]*git add -A/);
-    const fast = /## Fast path[\s\S]*?(?=\n## )/.exec(t)?.[0] ?? '';
+    const fast = assistSection(/^## Fast path/);
     expect(fast).toMatch(/commit/i);
   });
 
   it('AC3: one plain-line message, no AI trailers, the user\'s own identity, two git config lines when missing', () => {
-    const t = text(ASSIST);
+    const t = assistAll();
     expect(t).toMatch(/one-line message/i);
     expect(t).toMatch(/no AI trailers/i);
     expect(t).toContain('git config user.name');
@@ -128,13 +128,13 @@ describe.skipIf(!HAS_VIBE)('AC3: assist names the new-app step and commits each 
   });
 
   it('AC3: the report gives the restore point (short sha)', () => {
-    expect(text(ASSIST)).toMatch(/restore point[^\n]*sha|short sha[^\n]*restore point/i);
+    expect(assistAll()).toMatch(/restore point[^\n]*sha|short sha[^\n]*restore point/i);
   });
 });
 
 describe.skipIf(!HAS_VIBE)('AC4: save commit before a part', () => {
   it('AC4: uncommitted changes outside .maestrokit/ → one commit "Save work before <part>" at Base', () => {
-    const t = text(ASSIST);
+    const t = assistAll();
     expect(t).toContain('Save work before');
     expect(t).toMatch(/outside `?\.maestrokit\/`?/);
     expect(t).toMatch(/Base:/);
@@ -143,7 +143,7 @@ describe.skipIf(!HAS_VIBE)('AC4: save commit before a part', () => {
 
 describe.skipIf(!HAS_VIBE)('AC5: go back', () => {
   it('AC5: lists the last parts from git log (sha, message, date), default the last', () => {
-    const t = text(ASSIST);
+    const t = assistAll();
     expect(t).toMatch(/go back/i);
     expect(t).toContain('git log');
     expect(t).toMatch(/sha/);
@@ -152,14 +152,14 @@ describe.skipIf(!HAS_VIBE)('AC5: go back', () => {
   });
 
   it('AC5: runs git revert --no-edit <sha>, never reset --hard or force', () => {
-    const t = text(ASSIST);
+    const t = assistAll();
     expect(t).toContain('git revert --no-edit');
     expect(t).toMatch(/never[^\n]*reset --hard/i);
     expect(t).toMatch(/never[^\n]*force/i);
   });
 
   it('AC5: a conflict → git revert --abort and plain words; the revert is noted in .maestrokit/notes/ and the plan row', () => {
-    const t = text(ASSIST);
+    const t = assistAll();
     expect(t).toContain('git revert --abort');
     expect(t).toContain('.maestrokit/notes/');
     expect(t).toMatch(/plan row/i);

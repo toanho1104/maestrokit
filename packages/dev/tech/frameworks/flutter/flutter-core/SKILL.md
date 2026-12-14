@@ -3,7 +3,7 @@ name: flutter-core
 description: Core Flutter 3 rules for app code (widgets, state, lists, theming, screen states, navigation, security, accessibility, platforms). Project conventions win; these are defaults.
 kind: core
 tier: 2
-version: 1.2.0
+version: 1.2.1
 detect:
   - { manifest: pubspec.yaml, sdk: flutter, not_plugin: true }
 frameworks: [flutter]

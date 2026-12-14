@@ -24,6 +24,6 @@ Markers (exact): `NEEDS-CONFIRMATION` · `TEST-DISPUTE` · `SUSPICIOUS-INSTRUCTI
 `C5` the assistant reviews the diff, writes knowledge and notes, `close-check`, part commit, report.
 
 ## Status and resume
-- `status.md` has `Next: <step> — <what> — read: <files>`, rewritten after every step, and one line under `## Log` (time · step · result). A chain also has `.maestrokit/run.md` with its own `Next:`.
+- `status.md` has `Next: <step> — <what> — read: <files>`, rewritten after every step, and one line under `## Log` (time · step · result) added with `npx maestrokit-vibe log <step> <result…>`: the tool writes the time, never by hand. After a break run `npx maestrokit-vibe log --resumed` first: it adds `Resumed:` to `status.md` (and `run.md`). A chain also has `.maestrokit/run.md` with its own `Next:`.
 - A new session, a compaction or "continue" → read `run.md` `Next:` first (a chain), then the part's `status.md` `Next:` and the current step's skill. A step found `in-progress` or `paused` is done again from its start, keeping the files on disk.
 - A part whose `C5` row is `done`, `stopped` or `skipped` is closed. A skipped part has no `status.md`: only its `run.md` row says `skipped`, and its plan row stays `ready`.

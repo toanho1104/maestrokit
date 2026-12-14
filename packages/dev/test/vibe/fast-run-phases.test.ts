@@ -6,6 +6,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { repoPath } from '../helpers/repo-root.js';
 import { setupProject } from '../helpers/setup.js';
 import { makeTempDir, removeDir } from '../helpers/temp.js';
+import { assistAll, assistSection } from './assist-text.js';
 import { HAS_VIBE, runVibe, VIBE_ROOT } from './helpers.js';
 
 // Vibe: the phase list and the fast run choice in mk-assist, README and changeset (AC1–AC9).
@@ -23,20 +24,11 @@ const section = (t: string, heading: RegExp): string => {
 };
 const BASE_VERSION = '1.4.0';
 // The go and tester details may sit in the references next to mk-assist (a missing file reads as '').
-const assistText = async (): Promise<string> => {
-  const dir = path.join(VIBE_ROOT, 'shared', 'mk-assist');
-  const parts = [await read(ASSIST)];
-  for (const n of ['asking.md', 'layouts.md', 'chain.md']) {
-    const f = path.join(dir, 'references', n);
-    if (existsSync(f)) parts.push(await read(f));
-  }
-  return parts.join('\n');
-};
+const assistText = (): Promise<string> => Promise.resolve(assistAll()); // the skill and every file of its references/
 
 describe.skipIf(!HAS_VIBE)('mk-assist: phase list and fast run (vibe)', () => {
-  it('AC1: a progress-list section: task list, phases, who works, one in progress, status.md, updated after a user message, none for tester on a fast run', async () => {
-    const t = await read(ASSIST);
-    const s = section(t, /progress|phase/i);
+  it('AC1: a progress-list section: task list, phases, who works, one in progress, status.md, updated after a user message, none for tester on a fast run', () => {
+    const s = assistSection(/progress|phase/i); // moved to references/run.md by the assist split
     expect(s, 'a section whose heading says progress or phase').not.toBe('');
     expect(s).toMatch(/task list/i);
     expect(s).toMatch(/phase/i);
@@ -75,10 +67,10 @@ describe.skipIf(!HAS_VIBE)('mk-assist: phase list and fast run (vibe)', () => {
     expect(line).toMatch(/stored|data/i);
   });
 
-  it('AC4: a fast run keeps the spec, skips the tester steps and tester rows, runs verify, then reviews, close-check, commit, and reports "fast run, no new tests"', async () => {
-    const t = await read(ASSIST);
+  it('AC4: a fast run keeps the spec, skips the tester steps and tester rows, runs verify, then reviews, close-check, commit, and reports "fast run, no new tests"', () => {
+    const t = assistAll();
     expect(t).toContain('fast run, no new tests');
-    const s = section(t, /^## The run\b/);
+    const s = t; // the run text moved to references/run.md: read the skill plus its references
     expect(s).toMatch(/fast run/i);
     const fastLine = s.split('\n').filter((l) => /fast run/i.test(l)).join('\n');
     expect(fastLine).toMatch(/spec/i);
@@ -90,10 +82,10 @@ describe.skipIf(!HAS_VIBE)('mk-assist: phase list and fast run (vibe)', () => {
     expect(fastLine).toMatch(/close-check/);
   });
 
-  it('AC5: the small UI / text fast path stays with its quick fix report line', async () => {
-    const t = await read(ASSIST);
-    expect(t).toMatch(/^## Fast path/m);
-    const s = section(t, /^## Fast path/);
+  it('AC5: the small UI / text fast path stays with its quick fix report line', () => {
+    const t = assistAll();
+    expect(t).toMatch(/^#{1,3} Fast path/m);
+    const s = assistSection(/^## Fast path/);
     expect(s).toMatch(/small UI|UI \/ text/i);
     expect(s).toMatch(/skip the spec and the tester/i);
     expect(s).toContain('quick fix, no new tests');
@@ -101,9 +93,9 @@ describe.skipIf(!HAS_VIBE)('mk-assist: phase list and fast run (vibe)', () => {
     expect(s).toMatch(/verify[^\n]*exits 0[\s\S]*commit/i);
   });
 
-  it('AC6: at most 85 lines, a minor version bump over 1.4.0, description names the fast run and the progress list', async () => {
+  it('AC6: at most 5200 bytes (assist split AC6, was 85 lines), a minor version bump over 1.4.0, description names the fast run and the progress list', async () => {
     const t = await read(ASSIST);
-    expect(t.replace(/\n$/, '').split('\n').length).toBeLessThanOrEqual(85);
+    expect(Buffer.byteLength(t, 'utf8')).toBeLessThanOrEqual(5200);
     const v = /^version:\s*(\d+)\.(\d+)\.(\d+)/m.exec(frontmatter(t));
     expect(v, 'a semver version').not.toBeNull();
     const [major, minor] = [Number(v?.[1]), Number(v?.[2])];
@@ -141,8 +133,10 @@ describe.skipIf(!HAS_VIBE)('mk-assist: phase list and fast run (vibe)', () => {
     const env = { HOME: home, USERPROFILE: home, GIT_CEILING_DIRECTORIES: s.root };
     const r = await runVibe(['init', '--learn', 'skip'], s.projectDir, env);
     expect(r.exitCode, r.stderr).toBe(0);
-    const installed = await read(path.join(s.projectDir, '.maestrokit', 'steps', 'mk-assist', 'SKILL.md'));
-    expect(installed).toBe(await read(ASSIST));
+    const stepDir = path.join(s.projectDir, '.maestrokit', 'steps', 'mk-assist');
+    expect(await read(path.join(stepDir, 'SKILL.md'))).toBe(await read(ASSIST));
+    // The fast run and the progress list moved to references/run.md (assist split): read the installed skill plus its installed references.
+    const installed = assistAll(stepDir);
     expect(installed).toContain('fast run, no new tests');
     expect(installed).toMatch(/task list/i);
   });

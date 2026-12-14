@@ -3,6 +3,7 @@ import path from 'node:path';
 import { execa } from 'execa';
 import { describe, expect, it } from 'vitest';
 import { repoPath } from '../helpers/repo-root.js';
+import { assistAll } from './assist-text.js';
 import { HAS_VIBE, VIBE_ROOT } from './helpers.js';
 
 // AC7 (agent-neutral vibe content), AC8 (README), AC9 (changeset): text checks by key words, no CLI.
@@ -19,12 +20,12 @@ const TEST = 'agents/tester/skills/mk-test/SKILL.md';
 const AGENTS = ['agents/developer/mk-developer.md', 'agents/tester/mk-tester.md'];
 
 describe.skipIf(!HAS_VIBE)('AC7: vibe content is agent-neutral', () => {
-  it('AC7: mk-assist names the agents mk-tester / mk-developer and no .claude/agents path; at most 85 lines', () => {
-    const t = text(ASSIST);
+  it('AC7: mk-assist names the agents mk-tester / mk-developer and no .claude/agents path; the skill is at most 5200 bytes (assist split AC6, was 85 lines)', () => {
+    const t = assistAll();
     expect(t).toContain('mk-tester');
     expect(t).toContain('mk-developer');
     expect(t).not.toContain('.claude/');
-    expect(lines(ASSIST)).toBeLessThanOrEqual(85);
+    expect(Buffer.byteLength(text(ASSIST), 'utf8')).toBeLessThanOrEqual(5200);
   });
 
   it('AC7: the developer and tester agent files name stack skills as "the project\'s stack skills", with no .claude/skills path', () => {

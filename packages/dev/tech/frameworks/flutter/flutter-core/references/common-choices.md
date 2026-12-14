@@ -1,5 +1,5 @@
 # Common choices
-Used by `mk-plan` §Library choices: an installed library for the problem always wins; otherwise offer the recommendation at gate ②.
+Used by `mk-plan` §Library choices: an installed library for the problem always wins; otherwise offer the recommendation at gate ② (the vibe foundation part and any spec that adds a library offer it under "Needs your permission").
 | Problem | Recommended when none installed | No library is fine when |
 |---|---|---|
 | State management (shared / async state) | `flutter_riverpod` (reuse `flutter_bloc` or `provider` if installed) | one screen's local state → `StatefulWidget` |

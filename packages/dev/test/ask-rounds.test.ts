@@ -4,6 +4,7 @@ import { execa } from 'execa';
 import { describe, expect, it } from 'vitest';
 import { repoPath } from './helpers/repo-root.js';
 import { HAS_VIBE } from './vibe/helpers.js';
+import { assistAll } from './vibe/assist-text.js';
 
 // Clarifying questions: ask until clear, with a cap (AC1–AC4). Key-word checks, so the wording can change.
 const read = async (p: string): Promise<string> => (await readFile(p, 'utf8')).replace(/\r\n/g, '\n');
@@ -20,7 +21,8 @@ const atLeast = (v: string, min: string): boolean => {
   return true;
 };
 // The round rules live in mk-assist and its references/asking.md (read when the ready test fails); a missing file reads as ''.
-const askText = async (): Promise<string> => [await read(ASSIST), existsSync(ASKING) ? await read(ASKING) : ''].join('\n');
+// The skill and every file of its references/ (the run, the spec template and the fast path moved there too).
+const askText = (): Promise<string> => Promise.resolve(assistAll());
 
 describe.skipIf(!HAS_VIBE)('AC1: mk-assist asks in rounds until the ready test passes (vibe)', () => {
   it('AC1: at most 5 questions per round, each with options and a recommendation', async () => {
@@ -86,9 +88,9 @@ describe('AC2: dev mk-clarify and mk-debug keep the limits and add the no-plan-w
 });
 
 describe('AC3: size, versions, check:skills', () => {
-  it.skipIf(!HAS_VIBE)('AC9: mk-assist at most 85 lines, version bumped above 1.7.1', async () => {
+  it.skipIf(!HAS_VIBE)('AC9: mk-assist at most 5200 bytes (assist split AC6; was 85 lines), version bumped above 1.7.1', async () => {
     const t = await read(ASSIST);
-    expect(t.replace(/\n$/, '').split('\n').length).toBeLessThanOrEqual(85);
+    expect(Buffer.byteLength(t, 'utf8')).toBeLessThanOrEqual(5200);
     expect(atLeast(version(t), '1.7.2'), version(t)).toBe(true);
   });
 

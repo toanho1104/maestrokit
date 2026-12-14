@@ -1,9 +1,9 @@
 ---
 name: mk-new-app
-description: The first part for a folder with no app — create the app (a web app with Next.js for a website, Expo TypeScript for a phone app, Flutter on request), then suggested skills, the learn step and the project commands.
+description: The first part for a folder with no app — choose the stack (web app with Next.js, Expo or Flutter for a phone, or another) with the user (options for costly choices), create the app, then suggested skills, the learn step, the project commands and the foundation part that follows.
 kind: role
 tier: 1
-version: 1.4.0
+version: 1.5.0
 ---
 
 <!-- Scaffold commands: read at the time from the official docs, never from memory — Expo: https://docs.expo.dev (create-expo-app, TypeScript default template), Flutter: https://docs.flutter.dev (create a new app), Next.js: https://nextjs.org/docs (installation and the CLI page). -->
@@ -12,11 +12,15 @@ version: 1.4.0
 Used by the assistant when the folder has no app: no `package.json` and no `pubspec.yaml` (ignore `.maestrokit/`, `.claude/`, `.codex/`, `AGENTS.md`, `.git`). The first part is then "create the app"; the run still applies (spec, developer, close-check). The developer scaffolds first; the tester, when the user wants one (recommended for a first app), writes its tests after the scaffold exists.
 
 ## Choose
-- An idea that says website or web app → Next.js (web app). An idea for a phone app → Expo (React Native) with the TypeScript template; the user can try it with Expo Go on a phone.
-- Flutter only when the user asks for it.
-- Idea unclear (web or phone) → ask one plain-words question, "a website or a phone app?", with your recommendation; never a framework name as the question.
+- Each choice that is costly to undo gets 2–3 options in plain words: web or phone, the framework, where the data lives, sign-in.
+- Each option says what it gives and costs for this idea, then you give your recommendation with its reason.
+- Name a framework with one plain line saying what it is (e.g. "Next.js: builds websites and web apps with React").
+- Next.js (web), Expo (React Native, phone) and Flutter (phone) are the stacks with shipped skills: they come with skills already written.
+- Any other stack is allowed: tell the user plainly that its skills will be written for the project (`mk-stack-skill`).
+- A stack the user names is taken as given: no options for it.
 - The assistant reads the current official "create a new app" page (docs.expo.dev, docs.flutter.dev or nextjs.org) while it writes the spec and puts the exact command and the page URL under `## Inputs`: the developer has no web access.
-- The user's idea of the app goes into `## Inputs` too; the first part builds only the empty app that starts, not the feature.
+- The user's idea of the app goes into `## Inputs` too; the first part builds only the empty app that starts, not the foundation or a feature.
+- The foundation part follows the empty app, then the features. When the plan of a new app is written, read `.maestrokit/steps/mk-new-app/references/foundation.md`.
 
 ## Scaffold (the developer)
 1. Use the scaffold command under the spec's `## Inputs` (the assistant read it from the official docs and put the page URL beside it). Never one from memory. No command there → `NEEDS-CONFIRMATION: scaffold command` in `status.md`, return `blocked`.

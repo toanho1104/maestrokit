@@ -4,6 +4,7 @@ import path from 'node:path';
 import { execa } from 'execa';
 import { describe, expect, it } from 'vitest';
 import { repoPath } from '../helpers/repo-root.js';
+import { assistSection } from './assist-text.js';
 import { HAS_VIBE, VIBE_ROOT } from './helpers.js';
 
 // Vibe: mk-new-app can start a Next.js web app; the part report says how long it took (AC1–AC7).
@@ -25,26 +26,25 @@ const atLeast = (v: string, min: string): boolean => {
 const reportText = async (): Promise<string> => {
   const layouts = path.join(VIBE_ROOT, 'shared', 'mk-assist', 'references', 'layouts.md');
   const extra = await read(layouts).catch(() => '');
-  return `${section(await read(ASSIST), /^## Report/)}\n${extra}`;
+  return `${assistSection(/^## Report/)}\n${extra}`;
 };
 
 describe.skipIf(!HAS_VIBE)('mk-new-app web app and part time (vibe)', () => {
-  it('AC1: Choose offers Next.js (web app) beside Expo and Flutter, with the routing by idea', async () => {
+  // Retargeted to the discussion-foundation AC10: Choose no longer routes an idea to one framework; it gives options (see discuss-foundation-content.test.ts).
+  it('AC10: Choose still names Next.js (web app), Expo and Flutter, for a website and for a phone app', async () => {
     const s = section(await read(NEWAPP), /^## Choose/);
     expect(s).toMatch(/next\.?js/i);
     expect(s).toMatch(/web ?(app|site)|website/i);
     expect(s).toMatch(/expo/i);
     expect(s).toMatch(/flutter/i);
-    expect(s).toMatch(/(website|web app)[^.\n]*next\.?js|next\.?js[^.\n]*(website|web app)/i);
-    expect(s).toMatch(/phone[^.\n]*expo|expo[^.\n]*phone/i);
+    expect(s).toMatch(/phone/i);
   });
 
-  it('AC1: an unclear idea gets one plain-words question (web or phone) with a recommendation, not a framework name', async () => {
+  it('AC10: an unclear idea (web or phone) gets plain-words options with a recommendation', async () => {
     const s = section(await read(NEWAPP), /^## Choose/);
-    expect(s).toMatch(/(one|single|1)[^.\n]*(plain|simple)[^.\n]*question|(unclear|not clear|unsure)[^.\n]*question/i);
     expect(s).toMatch(/web[^.\n]*or[^.\n]*phone|phone[^.\n]*or[^.\n]*web/i);
     expect(s).toMatch(/recommend/i);
-    expect(s).toMatch(/never[^.\n]*framework|not[^.\n]*framework name|no framework name/i);
+    expect(s).toMatch(/options?/i);
   });
 
   it('AC2: the Next.js command comes from nextjs.org under the spec Inputs; the skill writes no scaffold command or flag list', async () => {
@@ -89,9 +89,9 @@ describe.skipIf(!HAS_VIBE)('mk-new-app web app and part time (vibe)', () => {
     expect(s).toMatch(/(fast path|quick fix|small UI)[^.\n]*(no|not|without|skip)[^.\n]*(time|status\.md)|(no|not|without)[^.\n]*status\.md[^.\n]*(time|fast path|quick fix)|(no|not)[^.\n]*time[^.\n]*(fast path|quick fix|small UI)/i);
   });
 
-  it('AC6: mk-assist at most 85 lines, version at least 1.6.0; mk-new-app version at least 1.3.0 and description names the web app', async () => {
+  it('AC6: mk-assist at most 5200 bytes (assist split AC6, was 85 lines), version at least 1.6.0; mk-new-app version at least 1.3.0 and description names the web app', async () => {
     const a = await read(ASSIST);
-    expect(a.replace(/\n$/, '').split('\n').length).toBeLessThanOrEqual(85);
+    expect(Buffer.byteLength(a, 'utf8')).toBeLessThanOrEqual(5200);
     expect(atLeast(version(a), '1.6.0'), version(a)).toBe(true);
     const n = await read(NEWAPP);
     expect(atLeast(version(n), '1.3.0'), version(n)).toBe(true);

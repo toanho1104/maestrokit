@@ -3,6 +3,7 @@ import { readFile } from 'node:fs/promises';
 import { execa } from 'execa';
 import { describe, expect, it } from 'vitest';
 import { repoPath } from '../helpers/repo-root.js';
+import { assistAll } from './assist-text.js';
 import { HAS_VIBE } from './helpers.js';
 
 // Vibe asks per part: 5 questions per round, every plan part asked about before its spec. Key-word checks, so the wording can change.
@@ -12,7 +13,8 @@ const NOTES = repoPath('packages/vibe/shared/mk-notes/SKILL.md');
 // The asking details moved out of mk-assist into references (asking, layouts, chain); a missing file reads as ''.
 const REF = (n: string): string => repoPath(`packages/vibe/shared/mk-assist/references/${n}`);
 const readOr = async (p: string): Promise<string> => (existsSync(p) ? read(p) : '');
-const askText = async (): Promise<string> => [await read(ASSIST), await readOr(REF('asking.md')), await readOr(REF('layouts.md')), await readOr(REF('chain.md'))].join('\n');
+// The skill and every file of its references/ (asking, layouts, chain, and the run, spec, fast-path, go-back files after the split).
+const askText = (): Promise<string> => Promise.resolve(assistAll());
 const frontmatter = (t: string): string => /^---\n([\s\S]*?)\n---/.exec(t)?.[1] ?? '';
 const version = (t: string): string => /^version:\s*(\S+)/m.exec(frontmatter(t))?.[1] ?? '0.0.0';
 const atLeast = (v: string, min: string): boolean => {
@@ -86,12 +88,11 @@ describe.skipIf(!HAS_VIBE)('mk-notes plan table: unclear points on a draft row',
 });
 
 describe.skipIf(!HAS_VIBE)('size, versions, changeset', () => {
-  it('AC9: mk-assist stays within 85 lines and is at most 9400 bytes; versions bumped; mk-notes bumped', async () => {
+  it('AC9: mk-assist is at most 5200 bytes (assist split AC6; was 85 lines and 9400 bytes); versions bumped; mk-notes bumped', async () => {
     const t = await read(ASSIST);
-    expect(t.replace(/\n$/, '').split('\n').length).toBeLessThanOrEqual(85);
     // A fixed cap (the details live in references/), so no git history is needed (a clone may hold one branch only).
     const size = Buffer.byteLength(t, 'utf8');
-    expect(size, `${size} bytes`).toBeLessThanOrEqual(9400);
+    expect(size, `${size} bytes`).toBeLessThanOrEqual(5200);
     expect(atLeast(version(t), '1.7.3'), version(t)).toBe(true);
     // mk-notes gains the `stopped` plan state, so its version moves again.
     expect(atLeast(version(await read(NOTES)), '1.0.2'), version(await read(NOTES))).toBe(true);

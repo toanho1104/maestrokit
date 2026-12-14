@@ -3,6 +3,7 @@ import path from 'node:path';
 import { execa } from 'execa';
 import { describe, expect, it } from 'vitest';
 import { repoPath } from '../helpers/repo-root.js';
+import { assistAll, assistRefs, assistSkill } from './assist-text.js';
 import { DEV_ROOT, HAS_VIBE, packList, VIBE_ROOT } from './helpers.js';
 
 // AC1, AC4, AC5, AC6: the content files of packages/vibe (text and structure checks, no CLI).
@@ -27,16 +28,18 @@ describe.skipIf(!HAS_VIBE)('AC1: vibe holds its own content', () => {
     expect(r.stdout.trim()).toBe('');
   });
 
-  it('AC1: mk-assistant.md has no `paths:` and is at most 15 lines; mk-rules.md is scoped to the specs folder', () => {
+  it('AC1: mk-assistant.md has no `paths:` and is at most 30 lines (the 2100-byte cap carries the size limit); mk-rules.md is scoped to the specs folder', () => {
     expect(text('rules/mk-assistant.md')).not.toMatch(/^paths:/m);
-    expect(lines('rules/mk-assistant.md')).toBeLessThanOrEqual(15);
+    expect(lines('rules/mk-assistant.md')).toBeLessThanOrEqual(30);
     expect(frontmatter('rules/mk-rules.md')).toMatch(/paths:[\s\S]*\.maestrokit\/specs\/\*\*/);
   });
 
   it('AC1: each SKILL.md has `version:` and at most 80 lines', () => {
     for (const f of SKILLS) {
       expect(frontmatter(f), f).toMatch(/^version:\s*\d+\.\d+\.\d+/m);
-      expect(lines(f), f).toBeLessThanOrEqual(f === 'shared/mk-assist/SKILL.md' ? 85 : 80);
+      // mk-assist is capped by size since the split into references (assist split AC6; was 85 lines)
+      if (f === 'shared/mk-assist/SKILL.md') expect(Buffer.byteLength(text(f), 'utf8'), f).toBeLessThanOrEqual(5200);
+      else expect(lines(f), f).toBeLessThanOrEqual(80);
     }
   });
 
@@ -79,7 +82,7 @@ describe.skipIf(!HAS_VIBE)('AC4: assistant rule, assist and notes steps', () => 
   });
 
   it('AC4: mk-assist names intake, the ready test, the go and the fast path for small UI / text changes', () => {
-    const t = text('shared/mk-assist/SKILL.md');
+    const t = assistAll(); // the skill and its references
     expect(t).toMatch(/intake/i);
     expect(t).toMatch(/ready/i);
     expect(t).toMatch(/\bgo\b/i);
@@ -89,19 +92,22 @@ describe.skipIf(!HAS_VIBE)('AC4: assistant rule, assist and notes steps', () => 
   });
 
   it('AC4: mk-assist runs learn-shallow by itself at the first code request when the knowledge index is missing', () => {
-    const t = text('shared/mk-assist/SKILL.md');
+    const t = assistAll(); // the skill and its references
     expect(t).toContain('.maestrokit/knowledge/index.md');
     expect(t).toMatch(/learn-shallow/i);
   });
 
   it('AC4: mk-assist defines the spec folder, status.md header lines, close-check and the plain-words report', () => {
-    const t = text('shared/mk-assist/SKILL.md');
+    const t = assistAll(); // the skill and its references
     expect(t).toContain('.maestrokit/specs/<date>-<slug>/');
     expect(t).toContain('spec.md');
     expect(t).toContain('status.md');
-    const base = t.indexOf('Base: <sha>');
-    const started = t.indexOf('Started: <ISO 8601>');
-    const decisions = t.indexOf('Decisions at start: <IDs>');
+    // The status.md header is defined in one file (references/run.md after the split): check the order inside that file,
+    // not across all files (chain.md has its own run.md header with a Started: line).
+    const header = Object.values({ skill: assistSkill(), ...assistRefs() }).find((x) => x.includes('Base: <sha>')) ?? '';
+    const base = header.indexOf('Base: <sha>');
+    const started = header.indexOf('Started: <ISO 8601>');
+    const decisions = header.indexOf('Decisions at start: <IDs>');
     expect(base).toBeGreaterThanOrEqual(0);
     expect(started).toBeGreaterThan(base);
     expect(decisions).toBeGreaterThan(started);

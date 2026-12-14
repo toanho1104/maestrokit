@@ -28,7 +28,7 @@ Check first, so you do not lose time:
    ```
    npx maestrokit-vibe@beta init
    ```
-2. Open Claude Code in that folder and say what you want to build. In an empty folder the first part creates the app: a web app (Next.js) for a website, or a phone app (Expo, or Flutter on request).
+2. Open Claude Code in that folder and say what you want to build. In an empty folder the first part creates the app: a web app (Next.js) for a website, or a phone app (Expo or Flutter), with options and a recommendation for each costly choice.
 3. Read the short plan, then type the go phrase it ends with.
 
 To try a mobile app, install Expo Go on your phone.
@@ -36,11 +36,17 @@ To try a mobile app, install Expo Go on your phone.
 To get documents about your app for other people, say "write the project documentation": you get a technical file and an overview in plain words in `docs/`.
 
 ### Codex (experimental)
+Codex support is not confirmed yet. The installed files are tested, but a full run inside Codex (the developer and tester agents, the guard hooks) has not been checked end to end, and the Codex IDE extension has not been checked at all. Expect rough edges; Claude Code is the supported agent.
+
 1. Run `npx maestrokit-vibe@beta init --agent codex`.
-2. Open Codex in that folder, open `/hooks` once and trust the two maestrokit hooks.
-3. Say what you want to build, as with Claude Code.
+2. Open Codex in that folder, open `/hooks` once and trust the two maestrokit hooks. Without that step the guard does not run.
+3. Say what you want to build, as with Claude Code. There is no command to type: `$mk…` shows nothing, because this edition installs no skills for Codex. Just chat.
 
 What differs: the assistant rule is in `AGENTS.md`, the developer and tester are custom agents in `.codex/agents/`, and there is no edit guard, so the roles rest on the rules alone.
+
+## Talk first, then plan
+Talking is the default: ask a question or share an idea and the assistant answers like a plain conversation, with several directions, what each gives and costs, and what you may have missed. It makes a plan only when you ask, and says so in one line first.
+For a new app, the plan is: create the app, then a foundation (structure, navigation, data, design, test setup, designed from the whole feature list), then the features. Any stack is allowed; Next.js, Expo and Flutter come with ready skills.
 
 ## What happens in a part
 1. You describe the change; the assistant writes a short spec with checkable acceptance criteria.

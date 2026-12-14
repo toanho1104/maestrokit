@@ -6,6 +6,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { repoPath } from '../helpers/repo-root.js';
 import { setupProject } from '../helpers/setup.js';
 import { makeTempDir, removeDir } from '../helpers/temp.js';
+import { assistSection } from './assist-text.js';
 import { HAS_VIBE, runVibe, VIBE_ROOT } from './helpers.js';
 
 // Vibe: the phase list uses the agent's own live task tool, never chat text (AC1–AC5).
@@ -22,24 +23,24 @@ const atLeast = (v: string, min: string): boolean => {
   for (let i = 0; i < 3; i++) if ((a[i] ?? 0) !== (b[i] ?? 0)) return (a[i] ?? 0) > (b[i] ?? 0);
   return true;
 };
-const progress = (t: string): string => (t.split(/^(?=## )/m).find((p) => /^## Progress list/.test(p)) ?? '');
+// The progress list moved to references/run.md: read the section from the skill and all its references.
 
 describe.skipIf(!HAS_VIBE)('mk-assist: progress list uses the live task tool (vibe)', () => {
-  it('AC1: shows the phases with the agent\'s own live task-list tool, one entry per phase, status updated as work moves', async () => {
-    const s = progress(await read(ASSIST));
+  it('AC1: shows the phases with the agent\'s own live task-list tool, one entry per phase, status updated as work moves', () => {
+    const s = assistSection(/^## Progress list/);
     expect(s, 'a "## Progress list" section').not.toBe('');
     expect(s).toMatch(/(own|built-in)[^.\n]*\blive\b[^.\n]*task[- ]list tool|\blive\b[^.\n]*task[- ]list tool/i);
     expect(s).toMatch(/one entry (per|for each|for every) phase|an entry (per|for each) phase/i);
     expect(s).toMatch(/status[^.\n]*(update|change|mark)|(update|mark)[^.\n]*status|as (the )?work moves/i);
   });
 
-  it('AC1: never writes the list as text in the chat', async () => {
-    const s = progress(await read(ASSIST));
+  it('AC1: never writes the list as text in the chat', () => {
+    const s = assistSection(/^## Progress list/);
     expect(s).toMatch(/never[^.\n]*(text|plain)[^.\n]*chat|never[^.\n]*chat[^.\n]*(text|message)|not as (plain )?text in the chat|never write the list as/i);
   });
 
-  it('AC2: the five phases, one in progress, update after a user message and the fast-run rule are still there', async () => {
-    const s = progress(await read(ASSIST));
+  it('AC2: the five phases, one in progress, update after a user message and the fast-run rule are still there', () => {
+    const s = assistSection(/^## Progress list/);
     for (const w of ['assistant', 'tester', 'developer', 'design', 'tests', 'code', 'check', 'review']) expect(s, w).toMatch(new RegExp(w, 'i'));
     expect(s).toMatch(/only one in progress|one in progress/i);
     expect(s).toMatch(/status\.md/);
@@ -47,9 +48,9 @@ describe.skipIf(!HAS_VIBE)('mk-assist: progress list uses the live task tool (vi
     expect(s).toMatch(/fast run[^.\n]*no tester|no tester[^.\n]*phase/i);
   });
 
-  it('AC3: at most 85 lines and version at least 1.5.2', async () => {
+  it('AC3: at most 5200 bytes (assist split AC6, was 85 lines) and version at least 1.5.2', async () => {
     const t = await read(ASSIST);
-    expect(t.replace(/\n$/, '').split('\n').length).toBeLessThanOrEqual(85);
+    expect(Buffer.byteLength(t, 'utf8')).toBeLessThanOrEqual(5200);
     expect(atLeast(/^version:\s*(\S+)/m.exec(frontmatter(t))?.[1] ?? '0.0.0', '1.5.2')).toBe(true);
   });
 

@@ -8,6 +8,7 @@ import { setupProject } from './helpers/setup.js';
 import { makeTempDir, removeDir, sha256Hex } from './helpers/temp.js';
 import { repoPath } from './helpers/repo-root.js';
 import { HAS_VIBE, runDev, runVibe, VIBE_ROOT, DEV_ROOT } from './vibe/helpers.js';
+import { assistSection, assistSkill } from './vibe/assist-text.js';
 
 // Review highs — the six high findings of the 12-11 review. Content checks use tolerant regexes (never exact wording);
 // the engine behaviour is in integration/review-highs-stale.test.ts and vibe/review-highs-close-check.test.ts.
@@ -15,18 +16,8 @@ const BASE = 'c696306198227d5c12dbae4029fa43ece274ff14'; // the commit the part 
 const vibe = (rel: string): string => path.join(VIBE_ROOT, ...rel.split('/'));
 const dev = (rel: string): string => path.join(DEV_ROOT, ...rel.split('/'));
 const read = (abs: string): string => (existsSync(abs) ? readFileSync(abs, 'utf8').replace(/\r\n/g, '\n') : '');
-const lineCount = (t: string): number => t.replace(/\n$/, '').split('\n').length;
 const version = (src: string): number[] => (/^version:\s*(\d+)\.(\d+)\.(\d+)/m.exec(src)?.slice(1, 4) ?? ['0', '0', '0']).map(Number);
 const newer = (a: number[], b: number[]): boolean => (a[0]! !== b[0]! ? a[0]! > b[0]! : a[1]! !== b[1]! ? a[1]! > b[1]! : a[2]! > b[2]!);
-
-/** The text of `## <heading>…` up to the next `## ` heading ('' when missing). */
-function section(text: string, heading: RegExp): string {
-  const ls = text.split('\n');
-  const start = ls.findIndex((l) => /^##\s/.test(l) && heading.test(l));
-  if (start === -1) return '';
-  const end = ls.findIndex((l, i) => i > start && /^##\s/.test(l));
-  return ls.slice(start, end === -1 ? undefined : end).join('\n');
-}
 
 /** The file as it was at the branch point, or null when that commit is not in this clone (shallow or public copy). */
 async function atBase(rel: string): Promise<string | null> {
@@ -37,8 +28,9 @@ async function atBase(rel: string): Promise<string | null> {
 const ASSIST = 'shared/mk-assist/SKILL.md';
 
 describe.skipIf(!HAS_VIBE)('AC1: mk-assist fast path gate', () => {
-  const t = read(vibe(ASSIST));
-  const fast = section(t, /^##\s+Fast path/i);
+  // The fast path moved to references/fast-path.md: read the skill plus its references.
+  const t = assistSkill();
+  const fast = assistSection(/^##\s+Fast path/i);
 
   it('AC1: the fast path ends when `maestrokit-vibe verify` exits 0, then the part commit', () => {
     expect(fast).not.toBe('');
@@ -53,15 +45,15 @@ describe.skipIf(!HAS_VIBE)('AC1: mk-assist fast path gate', () => {
   });
 
   it('AC1: §End of every part says which gate applies to which path', () => {
-    const end = section(t, /^##\s+End of every part/i);
+    const end = assistSection(/^##\s+End of every part/i);
     expect(end).not.toBe('');
     expect(end).toMatch(/close-check/);
     expect(end).toMatch(/\bverify\b/);
     expect(end).toMatch(/fast path/i);
   });
 
-  it('AC1: still at most 85 lines', () => {
-    expect(lineCount(t)).toBeLessThanOrEqual(85);
+  it('AC1: the skill stays small (at most 5200 bytes; replaces the 85-line cap, see assist split AC6)', () => {
+    expect(Buffer.byteLength(t, 'utf8')).toBeLessThanOrEqual(5200);
   });
 
   it('AC1: the version is greater than the one at the branch point', async () => {
@@ -72,8 +64,7 @@ describe.skipIf(!HAS_VIBE)('AC1: mk-assist fast path gate', () => {
 });
 
 describe.skipIf(!HAS_VIBE)('AC2: first commit before Base', () => {
-  const t = read(vibe(ASSIST));
-  const save = section(t, /^##\s+Save work before a part/i);
+  const save = assistSection(/^##\s+Save work before a part/i);
 
   it('AC2: no commit yet (`git rev-parse HEAD` fails) → an empty first commit "Start" before `Base:` is taken', () => {
     expect(save).not.toBe('');
@@ -132,8 +123,8 @@ describe.skipIf(!HAS_VIBE)('AC6: the assistant rule is for the main conversation
     expect(opening).toMatch(/ignore/i);
   });
 
-  it('AC6: the rule stays under 900 bytes', () => {
-    expect(Buffer.byteLength(rule, 'utf8')).toBeLessThan(900);
+  it('AC6: the rule stays at most 2100 bytes (discussion fixes AC4)', () => {
+    expect(Buffer.byteLength(rule, 'utf8')).toBeLessThanOrEqual(2100);
   });
 
   it.each(['agents/developer/mk-developer.md', 'agents/tester/mk-tester.md'])('AC6: %s says it in one line', (f) => {

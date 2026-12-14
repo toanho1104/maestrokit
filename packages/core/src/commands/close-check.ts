@@ -29,7 +29,7 @@ async function git(cwd: string, args: readonly string[]): Promise<{ ok: boolean;
 const lines = (s: string): string[] => s.split(/\r?\n/).map((l) => l.trim()).filter((l) => l !== '');
 
 /** Part folders of `.maestrokit/specs/` whose status.md has an open C5 row (not done, stopped or skipped). */
-async function openParts(cwd: string): Promise<string[]> {
+export async function openParts(cwd: string): Promise<string[]> {
   const specs = path.join(cwd, ROOT, 'specs');
   let entries: string[];
   try {

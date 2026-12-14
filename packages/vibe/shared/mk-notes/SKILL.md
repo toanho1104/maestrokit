@@ -3,7 +3,7 @@ name: mk-notes
 description: How the assistant keeps project notes — layered (index, topics), the plan table and the decisions file, updated in place when something is settled.
 kind: role
 tier: 1
-version: 1.1.0
+version: 1.2.0
 ---
 
 # mk-notes
@@ -28,4 +28,5 @@ Notes let a talk or a run resume after a token limit, a crash or a context clear
 - Update in place, never append-only; delete what is no longer true.
 - Point to IDs instead of copying their text; never transcribe the chat.
 - Write when something is settled (a decision, the end of a run), not per message. A done topic shrinks to its index row.
+- A discussion that settles, or before a plan, leaves in its topic file: Agreed · Rejected (with the reason) · Open.
 - English only; chat stays in the user's language.

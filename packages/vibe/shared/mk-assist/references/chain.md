@@ -9,7 +9,7 @@ Started: <ISO 8601>
 Next: <part> — <what> — read: <files>
 | Part | State | Minutes | Commit | Note |
 ```
-One row per chosen part, in plan order. State: `todo` · `in-progress` · `done` · `stopped` · `skipped`. Rewrite `Next:` after every part and every step. The user says stop → add `Paused: <time>`; "continue" → remove it.
+One row per chosen part, in plan order. State: `todo` · `in-progress` · `done` · `stopped` · `skipped`. Rewrite `Next:` after every part and every step. The user says stop → add `Paused: <time>`; "continue" → run `npx maestrokit-vibe log --resumed` first: it adds `Resumed:` and removes the `Paused:` line.
 The next chain overwrites the file; it stays after the report as the record of the last chain.
 
 ## Each part

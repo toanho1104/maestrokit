@@ -4,6 +4,7 @@ import path from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import { setupProject } from '../helpers/setup.js';
 import { exists, makeTempDir, removeDir } from '../helpers/temp.js';
+import { assistAll } from './assist-text.js';
 import { HAS_VIBE, runDev, runVibe, VIBE_ROOT } from './helpers.js';
 
 // Design system in code, vibe edition: the mk-design-system copy, mk-assist and mk-test lines, and the installed step in both editions.
@@ -54,8 +55,8 @@ describe.skipIf(!HAS_VIBE)('AC5: vibe mk-assist and mk-test', () => {
   const ASSIST = 'shared/mk-assist/SKILL.md';
   const TEST = 'agents/tester/skills/mk-test/SKILL.md';
 
-  it('AC5: mk-assist sends images / colours / fonts as the look of the app, or a tidy request, to a part that follows mk-design-system', async () => {
-    const t = await text(ASSIST);
+  it('AC5: mk-assist sends images / colours / fonts as the look of the app, or a tidy request, to a part that follows mk-design-system', () => {
+    const t = assistAll(); // the skill and its references
     expect(t).toContain('mk-design-system');
     expect(t).toMatch(/images?/i);
     expect(t).toMatch(/colou?rs?/i);
@@ -63,16 +64,16 @@ describe.skipIf(!HAS_VIBE)('AC5: vibe mk-assist and mk-test', () => {
     expect(t).toMatch(/tidy/i);
   });
 
-  it('AC5: the first UI part of a new app without design-system.md starts with the new mode (plain style question if no reference)', async () => {
-    const t = await text(ASSIST);
+  it('AC5: the first UI part of a new app without design-system.md starts with the new mode (plain style question if no reference)', () => {
+    const t = assistAll();
     expect(t).toMatch(/first UI part/i);
     expect(t).toContain('design-system.md');
     expect(t).toMatch(/\*\*new\*\*|new mode/i);
     expect(t).toMatch(/style question/i);
   });
 
-  it('AC5: the report tells how to open the gallery', async () => {
-    expect(await text(ASSIST)).toMatch(/gallery/i);
+  it('AC5: the report tells how to open the gallery', () => {
+    expect(assistAll()).toMatch(/gallery/i);
   });
 
   it('AC5: mk-assist version is bumped', async () => {

@@ -2,13 +2,14 @@ import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { repoPath } from '../helpers/repo-root.js';
+import { assistSection } from './assist-text.js';
 import { HAS_VIBE, packList, VIBE_ROOT } from './helpers.js';
 
 // Vibe "talk first, then run": the shipped texts (asking, layouts, chain, rules, agents, skills, README, changeset).
 // Tolerant key-word patterns: they fail on the old text and do not force one exact sentence.
 const at = (rel: string): string => path.join(VIBE_ROOT, ...rel.split('/'));
 /** A shipped file as text, '' when it is missing (so an assertion, not ENOENT, reports it). */
-const text = (rel: string): string => (existsSync(at(rel)) ? readFileSync(at(rel), 'utf8').replace(/\r\n/g, '\n') : '');
+const text = (rel: string): string => (rel === 'ASSIST_ALL' ? assistAll() : existsSync(at(rel)) ? readFileSync(at(rel), 'utf8').replace(/\r\n/g, '\n') : '');
 const lineCount = (t: string): number => t.replace(/\n$/, '').split('\n').length;
 const lines = (t: string): string[] => t.split('\n');
 const section = (t: string, heading: RegExp): string => t.split(/^(?=## )/m).find((p) => heading.test(p.split('\n')[0] ?? '')) ?? '';
@@ -37,11 +38,17 @@ const KNOWLEDGE = 'shared/mk-knowledge/SKILL.md';
 const LEARN = 'shared/mk-learn/SKILL.md';
 const DESIGN = 'shared/mk-design-system/SKILL.md';
 const GUARD = 'hooks/flow-guard.mjs';
+// Reference files the assist split added (a missing file reads as ''): the run, the spec template, the fast path, go back.
+const RUN_REF = 'shared/mk-assist/references/run.md';
+const SPEC_REF = 'shared/mk-assist/references/spec.md';
+const FAST_REF = 'shared/mk-assist/references/fast-path.md';
+const BACK_REF = 'shared/mk-assist/references/go-back.md';
+const ASSIST_ALL = 'ASSIST_ALL';
 
-/** The assistant's whole text: the skill and its three reference files. */
-const assistAll = (): string => [ASSIST, ASKING, LAYOUTS, CHAIN].map(text).join('\n');
+/** The assistant's whole text: the skill and all its reference files. */
+const assistAll = (): string => [ASSIST, ASKING, LAYOUTS, CHAIN, RUN_REF, SPEC_REF, FAST_REF, BACK_REF].map((f) => (existsSync(at(f)) ? readFileSync(at(f), 'utf8').replace(/\r\n/g, '\n') : '')).join('\n');
 /** Every shipped markdown file of the flow. */
-const flowAll = (): string => [ASSIST, ASKING, LAYOUTS, CHAIN, ASSISTANT_RULE, RUN_RULES, DEVELOPER, TESTER, IMPLEMENT, TEST, NEW_APP, NOTES, KNOWLEDGE, LEARN, DESIGN].map(text).join('\n');
+const flowAll = (): string => [ASSIST_ALL, ASSISTANT_RULE, RUN_RULES, DEVELOPER, TESTER, IMPLEMENT, TEST, NEW_APP, NOTES, KNOWLEDGE, LEARN, DESIGN].map(text).join('\n');
 
 const REFS: [string, string][] = [
   ['asking.md', ASKING],
@@ -65,11 +72,10 @@ describe.skipIf(!HAS_VIBE)('AC14: reference files and size caps', () => {
     }
   });
 
-  it('AC14: mk-assist stays within 85 lines and 9400 bytes; mk-assist and mk-notes versions are above the old ones', () => {
+  it('AC14: mk-assist stays within 5200 bytes (assist split AC6; was 85 lines and 9400 bytes); mk-assist and mk-notes versions are above the old ones', () => {
     const t = text(ASSIST);
-    expect(lineCount(t)).toBeLessThanOrEqual(85);
     const size = Buffer.byteLength(t, 'utf8');
-    expect(size, `${size} bytes`).toBeLessThanOrEqual(9400);
+    expect(size, `${size} bytes`).toBeLessThanOrEqual(5200);
     expect(atLeast(version(t), '1.7.3'), version(t)).toBe(true);
     expect(atLeast(version(text(NOTES)), '1.0.2'), version(text(NOTES))).toBe(true);
   });
@@ -162,7 +168,7 @@ describe.skipIf(!HAS_VIBE)('AC1-AC4: asking.md', () => {
 });
 
 describe.skipIf(!HAS_VIBE)('AC5: layouts.md', () => {
-  it('AC5: names the four fixed layouts: question round, plan table, spec summary, report', () => {
+  it('AC5: names the question round, plan table, spec summary and report (AC7 of the discussion foundation: three fixed layouts, the question round keeps one line)', () => {
     const t = text(LAYOUTS);
     expect(t).toMatch(/question round/i);
     expect(t).toMatch(/plan table/i);
@@ -197,7 +203,7 @@ describe.skipIf(!HAS_VIBE)('AC5: layouts.md', () => {
     expect(t).toMatch(/\bErrors\b/);
   });
 
-  it('AC5: every layout ends with "Next": 2–4 things to do now with the phrase to type, the recommended first with its reason', () => {
+  it('AC5: "Next" offers 2–4 things (written only with two or more real choices or a go phrase) to do now with the phrase to type, the recommended first with its reason', () => {
     const t = text(LAYOUTS);
     expect(t).toMatch(/\bNext\b/);
     expect(t).toMatch(/(2|two)[–-](4|four)/);
@@ -366,7 +372,7 @@ describe.skipIf(!HAS_VIBE)('AC13: the guard and close-check texts', () => {
 
 describe.skipIf(!HAS_VIBE)('AC16: review items of the vibe flow texts, by meaning', () => {
   it('first-app tester: the tester of the "create the app" part writes its tests after the scaffold exists', () => {
-    const t = [ASSIST, NEW_APP, TEST, TESTER, DEVELOPER, IMPLEMENT, CHAIN].map(text).join('\n');
+    const t = [ASSIST_ALL, NEW_APP, TEST, TESTER, DEVELOPER, IMPLEMENT, CHAIN].map(text).join('\n');
     expect(lines(t).some((l) => /(scaffold)/i.test(l) && /(test)/i.test(l) && /(after|once|then|exists)/i.test(l) && /(tester|tests)/i.test(l) && /(first|create the app)/i.test(l))).toBe(true);
   });
 
@@ -377,7 +383,7 @@ describe.skipIf(!HAS_VIBE)('AC16: review items of the vibe flow texts, by meanin
   });
 
   it('steps C0–C5 are defined in exactly one shipped file, one line each', () => {
-    const files = [ASSIST, ASKING, LAYOUTS, CHAIN, ASSISTANT_RULE, RUN_RULES, DEVELOPER, TESTER, IMPLEMENT, TEST, NEW_APP, NOTES].filter((f) => {
+    const files = [ASSIST, ASKING, LAYOUTS, CHAIN, RUN_REF, SPEC_REF, FAST_REF, BACK_REF, ASSISTANT_RULE, RUN_RULES, DEVELOPER, TESTER, IMPLEMENT, TEST, NEW_APP, NOTES].filter((f) => {
       const t = text(f);
       return ['C0', 'C1', 'C2', 'C3', 'C4', 'C5'].every((c) => new RegExp(`^[-*|\\s]*\`?${c}\\b`, 'm').test(t));
     });
@@ -397,41 +403,41 @@ describe.skipIf(!HAS_VIBE)('AC16: review items of the vibe flow texts, by meanin
   });
 
   it('first part: it creates plan.md and a notes file before close-check needs them', () => {
-    const t = [ASSIST, CHAIN, NOTES, NEW_APP, LAYOUTS].map(text).join('\n');
+    const t = [ASSIST_ALL, CHAIN, NOTES, NEW_APP, LAYOUTS].map(text).join('\n');
     expect(lines(t).some((l) => /plan\.md/.test(l) && /notes/i.test(l) && /(creat|write|start)/i.test(l) && /(first|before close-check|close-check)/i.test(l))).toBe(true);
   });
 
   it('developer file: no "merge and push"; the spec template has a Cause for a bug', () => {
     expect(text(DEVELOPER)).not.toMatch(/merge,? and push|merge and push/i);
-    const a = text(ASSIST) + text(CHAIN) + text(LAYOUTS);
+    const a = text(ASSIST_ALL) + text(CHAIN) + text(LAYOUTS);
     expect(a).toMatch(/Cause/);
   });
 
   it('the fast path carries ## Knowledge notes', () => {
-    const fast = section(text(ASSIST), /^## Fast path/);
+    const fast = assistSection(/^## Fast path/);
     expect(fast, 'a Fast path section').not.toBe('');
     expect(fast).toContain('## Knowledge notes');
   });
 
   it('the status layout carries ## Knowledge notes', () => {
     const t = assistAll();
-    expect(lines(t).some((l) => /status\.md/.test(l) && /## Knowledge notes/.test(l)) || section(t, /^## The run/).includes('## Knowledge notes')).toBe(true);
+    expect(lines(t).some((l) => /status\.md/.test(l) && /## Knowledge notes/.test(l)) || assistSection(/^## The run|^## Run\b/i).includes('## Knowledge notes')).toBe(true);
   });
 
   it('the index Note column and where design-system.md is first written are stated', () => {
-    const k = [KNOWLEDGE, LEARN, DESIGN, ASSIST].map(text).join('\n');
+    const k = [KNOWLEDGE, LEARN, DESIGN, ASSIST_ALL].map(text).join('\n');
     expect(k).toMatch(/\bNote\b[^\n]*column|column[^\n]*\bNote\b|\| Note \|/i);
     expect(lines(k).some((l) => /design-system\.md/.test(l) && /first/i.test(l) && /(written|created|made)/i.test(l))).toBe(true);
   });
 
   it('structure.md: the format check-structure reads (a table whose Folder column holds backticked paths) is stated', () => {
-    const k = [KNOWLEDGE, LEARN, ASSIST, NEW_APP].map(text).join('\n');
+    const k = [KNOWLEDGE, LEARN, ASSIST_ALL, NEW_APP].map(text).join('\n');
     expect(lines(k).some((l) => /structure\.md/.test(l) && /table/i.test(l) && /backtick/i.test(l))).toBe(true);
     expect(k).toMatch(/Folder/);
   });
 
   it('"Go back" marks the notes of the reverted code to refresh', () => {
-    const g = section(assistAll(), /^## Go back/);
+    const g = assistSection(/^## Go back/);
     expect(g, 'a Go back section').not.toBe('');
     expect(g).toMatch(/(knowledge|tree|module note)/i);
     expect(g).toMatch(/refresh|stale|out of date|re-?read/i);
@@ -452,7 +458,7 @@ describe.skipIf(!HAS_VIBE)('AC16: review items of the vibe flow texts, by meanin
   });
 
   it('the fast path and the Codex agent files name the run rules', () => {
-    const fast = section(text(ASSIST), /^## Fast path/);
+    const fast = assistSection(/^## Fast path/);
     expect(fast).toMatch(/mk-rules|run rules/i);
     expect(text(DEVELOPER) + text(IMPLEMENT)).toMatch(/mk-rules|run rules/i);
     expect(text(TESTER) + text(TEST)).toMatch(/mk-rules|run rules/i);

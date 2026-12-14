@@ -10,7 +10,7 @@ export interface Edition {
   readonly learnCommand: string | null;
   /** the coding agents this edition installs for */
   readonly agents: readonly AgentId[];
-  /** registers `lookup` and `close-check` (the flow's 0-token tools over `.maestrokit/`) */
+  /** registers `lookup`, `close-check`, `log` and `minutes` (the flow's 0-token tools over `.maestrokit/`) */
   readonly flowTools: boolean;
   /** init runs `git init` in a folder without git (one line says so) instead of refusing it; absent = off */
   readonly gitInit?: boolean;

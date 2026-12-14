@@ -11,6 +11,8 @@ import { mapCommand } from './commands/map.js';
 import { staleCommand } from './commands/stale.js';
 import { lookupCommand } from './commands/lookup.js';
 import { closeCheckCommand } from './commands/close-check.js';
+import { logCommand } from './commands/log.js';
+import { minutesCommand } from './commands/minutes.js';
 import { whereCommand } from './commands/where.js';
 import { verifyCommand } from './commands/verify.js';
 import { parseAgentFlag, type AgentId } from './agents.js';
@@ -281,6 +283,25 @@ export async function main(edition: Edition, fromUrl: string | URL, argv: readon
         .action(async (opts: { part?: string }) => {
           await warnVersion();
           exitCode = await closeCheckCommand({ cwd: io.cwd, io, pkg: packageInfo, ...(opts.part === undefined ? {} : { part: opts.part }) });
+        });
+      program
+        .command('log')
+        .description('add a line with the current time under ## Log of the open part (or write a resume with --resumed)')
+        .argument('[step...]', 'the step, then the result')
+        .option('--resumed', 'record a resume after a break: Resumed: lines and a log line')
+        .option('--spec <dir>', 'the part folder (default: the only open one)')
+        .action(async (words: string[], opts: { resumed?: boolean; spec?: string }) => {
+          await warnVersion();
+          exitCode = await logCommand({ cwd: io.cwd, io, words, resumed: opts.resumed === true, ...(opts.spec === undefined ? {} : { spec: opts.spec }) });
+        });
+      program
+        .command('minutes')
+        .description('print the working minutes of the open part and how often it was interrupted (read-only)')
+        .option('--spec <dir>', 'the part folder (default: the only open one)')
+        .option('--json', 'print one JSON object')
+        .action(async (opts: { spec?: string; json?: boolean }) => {
+          await warnVersion();
+          exitCode = await minutesCommand({ cwd: io.cwd, io, json: opts.json === true, ...(opts.spec === undefined ? {} : { spec: opts.spec }) });
         });
     }
     if (argv.length === 0) {

@@ -6,7 +6,7 @@ import { hasRootFile, packagePath, repoPath } from '../helpers/repo-root.js';
 // The command logic lives in packages/core/src/commands (pure move). AC1–AC4; the retargeted imports of the rest of
 // the suite are AC5. AC4 needs the build (the tarball lists dist/): npm run build.
 
-const COMMANDS = ['check-structure', 'detect', 'init', 'learn-step', 'map', 'skills', 'stale', 'uninstall', 'update', 'verify', 'where', 'close-check', 'lookup'];
+const COMMANDS = ['check-structure', 'detect', 'init', 'learn-step', 'map', 'skills', 'stale', 'uninstall', 'update', 'verify', 'where', 'close-check', 'lookup', 'log', 'minutes'];
 const SPEC_DIR = 'docs/dev/specs/2026-12-09-commands-to-core';
 
 const read = (rel: string): string => readFileSync(repoPath(rel), 'utf8').replace(/\r\n/g, '\n');
@@ -21,7 +21,7 @@ describe('commands moved to the engine (AC1–AC4)', () => {
     expect(hasRootFile(`packages/core/src/commands/${name}.ts`)).toBe(true);
   });
 
-  it('AC1: packages/core/src/commands holds exactly the 13 command modules', () => {
+  it('AC1: packages/core/src/commands holds exactly the 15 command modules (the clock-split spec adds log and minutes)', () => {
     const dir = repoPath('packages/core/src/commands');
     const files = hasRootFile('packages/core/src/commands') ? readdirSync(dir).sort() : [];
     expect(files).toEqual(COMMANDS.map((name) => `${name}.ts`).sort());

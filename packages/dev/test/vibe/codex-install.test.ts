@@ -58,7 +58,7 @@ describe.skipIf(!HAS_VIBE)('AC1: vibe init --agent codex writes the Codex set', 
     const assistant = await readNorm(path.join(VIBE_ROOT, 'rules', 'mk-assistant.md'));
     const ask = await readNorm(path.join(VIBE_ROOT, 'rules', 'mk-ask.md'));
     expect(block).toContain('You are the assistant');
-    expect(block).toContain(assistant.split('\n').find((l) => l.startsWith('- Every request')) as string);
+    expect(block).toContain(assistant.split('\n').find((l) => /mk-assist\/SKILL\.md/.test(l)) as string);
     expect(block).toContain('Check, do not guess');
     expect(ask).toContain('Check, do not guess');
     expect(block).toContain('.maestrokit/steps/mk-rules.md');

@@ -1,5 +1,5 @@
 # Common choices
-Used by `mk-plan` §Library choices: an installed library for the problem always wins; otherwise offer the recommendation at gate ②.
+Used by `mk-plan` §Library choices: an installed library for the problem always wins; otherwise offer the recommendation at gate ② (the vibe foundation part and any spec that adds a library offer it under "Needs your permission").
 | Problem | Recommended when none installed | No library is fine when |
 |---|---|---|
 | Forms + validation | `react-hook-form` + `zod` | 1–2 fields, no validation rules |
